@@ -44,7 +44,7 @@ module "k8s_server" {
 
   cpu_cores = 2
   memory = 2048
-  disk_size = 20
+  disk_size = 40
   authorized_keys = [resource.tls_private_key.provisioning_key.public_key_openssh]
 
   ipv4_address = cidrhost(var.network_cidr, 5)
