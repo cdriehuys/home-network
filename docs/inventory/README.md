@@ -1,0 +1,33 @@
+# Inventory
+
+| File | What | Maintained by |
+|------|------|---------------|
+| [truenas-disks.md](./truenas-disks.md) | Disks attached to the NAS right now: serial, slot, pool state, errors, SMART counters | Generated: `just nas-snapshot` |
+| [drives.csv](./drives.csv) | Every drive ever owned: host, first use, retired, status, comments | Hand-edited |
+
+The generated file covers everything the NAS can report. The CSV holds only
+what the NAS can't know. `just nas-snapshot` checks that the two agree.
+
+## When something changes
+
+Disk died, swapped, moved bays, or just a periodic check:
+
+1. `just nas-snapshot`
+2. Fix anything the check reports in `drives.csv`.
+   * **Status:** `In Use`, `Suspect`, `Storage`, `Dead`, `Returned`
+   * **Host:** `freenas`, another host, or empty if it's not installed anywhere
+3. Commit both files. **The commit message is the history**, so say why,
+   e.g. "da4 faulted, replaced with spare" or "swap bays 9/10 to test cable".
+
+## Reading the history
+
+```shell
+git log -p -- docs/inventory/truenas-disks.md   # every snapshot, with reasons
+git log -p -S ZA20T1JR -- docs/inventory/       # one drive's story
+```
+
+## Spares
+
+A drive with status `Storage` is a cold spare. If there isn't one, buy one.
+
+Order numbers and merchants aren't recorded here because the repo is public.

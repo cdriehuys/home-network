@@ -2,6 +2,9 @@
 
 All about the home network.
 
+**Documentation:** start at [`docs/`](./docs/README.md), which has runbooks
+for alerts and the reasoning behind decisions.
+
 ## Provisioning
 
 *See the [`provisioning/`][provisioning] directory for more details.*

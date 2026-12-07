@@ -143,3 +143,21 @@ apps:
 [group('apps')]
 forward-db port='5432':
     kubectl -n postgres port-forward service/postgres {{ port }}:5432
+
+# Collect TrueNAS disk diagnostics into a report file (read-only)
+[group('nas')]
+nas-report out='nas-report.txt':
+    ssh root@freenas.lan.qidux.com 'sh -s' < scripts/truenas-disk-report.sh > {{ out }}
+    @echo "Wrote {{ out }}. Interpret it with docs/runbooks/truenas-disk-errors-smart-clean.md"
+
+# Regenerate the TrueNAS disk snapshot and check it against the drive inventory
+[group('nas')]
+nas-snapshot:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    tmp="$(mktemp)"
+    trap 'rm -f "${tmp}"' EXIT
+    ssh root@freenas.lan.qidux.com 'sh -s' < scripts/truenas-disk-snapshot.sh > "${tmp}"
+    mv "${tmp}" docs/inventory/truenas-disks.md
+    scripts/check-drive-inventory.sh docs/inventory/truenas-disks.md docs/inventory/drives.csv
+    git --no-pager diff --stat -- docs/inventory/

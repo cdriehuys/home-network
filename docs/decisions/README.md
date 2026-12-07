@@ -1,0 +1,10 @@
+# Decisions
+
+Short records of why things are set up the way they are. Each one is numbered,
+dated, and covers **Context**, **Decision**, and **Consequences** in a few
+lines. Don't edit an old decision; write a new one that supersedes it.
+
+| # | Decision | Date |
+|---|----------|------|
+| 0001 | [Documentation structure](./0001-documentation-structure.md) | 2026-12-07 |
+| 0002 | [Drive inventory in the repo](./0002-drive-inventory.md) | 2026-12-07 |

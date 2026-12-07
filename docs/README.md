@@ -1,0 +1,39 @@
+# Documentation
+
+Start here. Each section has its own index.
+
+| Section | Use it when |
+|---------|-------------|
+| [Runbooks](./runbooks/README.md) | An alert fired or something is broken and you need steps to fix it. |
+| [Decisions](./decisions/README.md) | You want to know why something is set up the way it is. |
+| [Inventory](./inventory/README.md) | You want to know what hardware exists, where it is, and its history. |
+| [Systems](./systems/) | You need facts about a system: hardware, layout, quirks, past incidents. Currently: [TrueNAS](./systems/truenas.md). |
+
+## Docs that live next to code
+
+These explain how to run the code in their directory.
+
+* [Metal](../metal/README.md): bare-metal hosts, Proxmox API auth
+  * [Packer](../metal/packer/README.md): VM templates
+* [Provisioning](../provisioning/README.md): Ansible for the DNS and Nomad hosts
+* [Vault](../vault/README.md): Vault and the Nomad token
+
+## Scripts
+
+Run these through `just` (`just --list`, group `nas`). All are read-only on the NAS.
+
+* `just nas-report`: one-shot TrueNAS disk diagnostics ([script](../scripts/truenas-disk-report.sh)).
+* `just nas-snapshot`: regenerate the [disk inventory](./inventory/truenas-disks.md) and check it against [drives.csv](./inventory/drives.csv).
+
+## Adding docs
+
+* Is it a fix for an alert or symptom? Add a runbook ([template](./runbooks/_template.md)).
+* Is it a choice you might later wonder about? Add a decision.
+* Is it a fact about a system (hardware, layout, quirks, past incidents)? Add it to `systems/`.
+* Does it explain how to run code in one directory? Put it in that directory's README.
+* None of these? Add a new section folder here when the first doc for it
+  shows up, and link it in the table above.
+
+## To migrate
+
+* The root README's "Troubleshooting → External DNS Failures" note could become a runbook.

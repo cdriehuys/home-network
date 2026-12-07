@@ -12,3 +12,6 @@ tfplan
 
 # Kubeconfig with credentials
 .kubeconfig
+
+# Ad-hoc NAS diagnostic reports
+nas-report*.txt

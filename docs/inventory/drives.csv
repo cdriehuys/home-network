@@ -1,0 +1,14 @@
+Serial,Vendor,Model,Capacity,Host,First Use,Retired,Status,Comments
+S5H7NS0N407270Z,Samsung,970 EVO,500GB,TODO,<2025-01-01,,In Use,
+JEKW3YJZ,Western Digital,WD100EMAZ,10TB,,<2025-01-01,2026-09-01,Dead,
+JEJUBZHZ,Western Digital,WD100EMAZ,10TB,freenas,<2025-01-01,2026-12-07,Suspect,"Pulled after persistent read errors that came back right after `zpool clear`; was da4, HBA slot 9. Still attached while the replacement resilvers; clear Host once pulled. Test before deciding: RMA, spare, or retire. SMART 192 = 2275 at removal"
+ZA211E3R,Seagate,ST10000NM0016,10TB,freenas,<2025-01-01,,In Use,
+ZA21AFNS,Seagate,ST10000NM0016,10TB,,<2025-01-01,2025-02-21,Dead,
+ZA25YR0G,Seagate,ST10000NM0016,10TB,freenas,<2025-01-01,,In Use,
+ZA216ECC,Seagate,ST10000NM0016,10TB,,<2025-01-01,2025-01-09,Returned,"Up to 12 read/366 write errors in roughly 6 months of use; warranty replaced with ZA20T1JR"
+ZJV4E5TJ,Seagate,ST12000NM0127,12TB,,2025-01-09,2026-09-01,Dead,Failing SMART checks
+ZJV5JNK8,Seagate,ST12000NM0127,12TB,,2025-01-09,2025-10-26,Dead,"In use 2025-01-09 to 2025-10-26; SMART checks failing as of 2026-08-08"
+ZA20T1JR,Seagate,ST10000NM0016,10TB,freenas,2025-02-21,,Suspect,"Warranty replacement for ZA216ECC; 6 read, 125 write errors. FAULTED together with JEJUBZHZ on 2026-12-07 (da5, HBA slot 10)"
+ZRT1TP30,Dell/Seagate,ST12000NM002J,12TB,freenas,2026-09-01,,In Use,
+ZRT1TP3S,Dell/Seagate,ST12000NM002J,12TB,freenas,,,In Use,First use date unknown
+29J0A1XXFKQE,Toshiba,MG06ACA10TE,10TB,freenas,2026-12-07,,In Use,Replaced JEJUBZHZ
