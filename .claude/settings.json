@@ -1,0 +1,21 @@
+{
+  "permissions": {
+    "deny": [
+      "Bash(git commit *)",
+      "Bash(git commit)",
+      "Bash(git rebase *)",
+      "Bash(git pull *)",
+      "Bash(git pull)",
+      "Bash(git merge *)",
+      "Bash(git reset *)",
+      "Bash(git cherry-pick *)",
+      "Bash(git revert *)",
+      "Bash(git push *)",
+      "Bash(git push)",
+      "Bash(git am *)",
+      "Bash(git filter-branch *)",
+      "Bash(git filter-repo *)",
+      "Bash(git update-ref *)"
+    ]
+  }
+}
