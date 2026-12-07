@@ -9,6 +9,13 @@ Start here. Each section has its own index.
 | [Inventory](./inventory/README.md) | You want to know what hardware exists, where it is, and its history. |
 | [Systems](./systems/) | You need facts about a system: hardware, layout, quirks, past incidents. Currently: [TrueNAS](./systems/truenas.md). |
 
+## Roadmap
+
+Planned work is tracked as GitHub issues, grouped into
+[milestones](https://github.com/cdriehuys/home-network/milestones) and epics
+(issues labeled [`epic`](https://github.com/cdriehuys/home-network/issues?q=is%3Aissue+label%3Aepic)).
+When a piece of work is done, its result goes in the docs here.
+
 ## Docs that live next to code
 
 These explain how to run the code in their directory.
