@@ -9,3 +9,4 @@ lines. Don't edit an old decision; write a new one that supersedes it.
 | 0001 | [Documentation structure](./0001-documentation-structure.md) | 2026-12-07 |
 | 0002 | [Drive inventory in the repo](./0002-drive-inventory.md) | 2026-12-07 |
 | 0003 | [Inventory lists working drives only](./0003-inventory-working-drives-only.md) | 2026-12-07 |
+| 0004 | [Retire Nomad before building the green cluster](./0004-retire-nomad-before-green-cluster.md) | 2026-12-07 |

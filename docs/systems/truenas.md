@@ -14,7 +14,8 @@ Reference facts for the NAS. Steps for fixing problems live in the
 ## Pool `Primary`
 
 * One RAIDZ2 vdev with 6 disks: any 2 can fail without data loss.
-* **Backups:** essential data goes to Backblaze B2 (Cloud Sync task). **Media
+* **Backups:** essential data goes to Backblaze B2 (Cloud Sync task),
+  including the [Proxmox backups](./proxmox.md#backups). **Media
   isn't backed up.** It can be re-downloaded, but losing it would be painful.
 * **Used by:** k8s NFS volumes in [`platform/storage.tf`](../../platform/storage.tf)
   (`/mnt/Primary/Media`, `/mnt/Primary/backups/media-downloaders`) and the

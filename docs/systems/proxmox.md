@@ -107,11 +107,11 @@ The `pve` volume group has 16 GB unallocated. Swap is an 8 GB LV.
 | 101 | Plex | VM | 4 | 4 GB | 32 GB | Hand (2023, Debian 11 ISO) | GTX 980 Ti passthrough. Ansible adoption is #1. |
 | 102–104 | consul1–3 | LXC | 1 | 512 MB | 8 GB | [Ansible](../../provisioning/consul.yml) | Retiring (#28) |
 | 105–107 | nomad1–3 | LXC | 1 | 512 MB | 8 GB | [Ansible](../../provisioning/nomad.yml) | Retiring (#28) |
-| 108 | nomad-compute-2 | VM | 2 | 4 GB | 32 GB | Hand (2023) | Retiring (#28) |
-| 109 | nomad-compute-1 | VM | 2 | 4 GB | 32 GB | Hand (2023) | Z-Wave stick passthrough. Retiring (#28, #32) |
+| 108 | nomad-compute-2 | VM | 2 | 4 GB | 32 GB | Hand (2023) | Retiring (#28). Also runs jobs not in this repo. |
+| 109 | nomad-compute-1 | VM | 2 | 4 GB | 32 GB | Hand (2023) | Z-Wave stick passthrough. Retiring (#28, #32). Also runs jobs not in this repo. |
 | 110–111 | vault1–2 | LXC | 1 | 512 MB | 8 GB | [Ansible](../../provisioning/vault.yml) | Retiring (#28) |
 | 113 | k8s-agent-1 | VM | 2 | 4 GB | 30 GB | Terraform | .6 |
-| 114 | k8s-server | VM | 2 | 2 GB | 40 GB | Terraform | .5. The code says 20 GB (see [Quirks](#quirks)). |
+| 114 | k8s-server | VM | 2 | 2 GB | 40 GB | Terraform | .5 |
 | 115 | k8s-agent-3 | VM | 2 | 4 GB | 30 GB | Terraform | .8 |
 | 116 | k8s-agent-2 | VM | 2 | 4 GB | 30 GB | Terraform | .7 |
 
@@ -126,9 +126,11 @@ All guests start on boot. The LXCs are unprivileged with nesting on.
 | One more k3s cluster (#19) | +8 | +14 GB | +130 GB |
 
 **RAM is the limit.** On 2026-12-07 the host was using 5 GB of swap, so it
-can't hold a second cluster as well. Retiring Nomad (#28) frees 12 GB
-(nomad-compute VMs plus the LXCs). Otherwise, add RAM (the board has 4 DDR4
-slots) or build a smaller green cluster. vCPU overcommit is fine at this load.
+can't hold a second cluster as well. Nomad is retired first (#28), which frees
+12 GB (the nomad-compute VMs plus the LXCs), and the green cluster is built
+after that ([ADR 0004](../decisions/0004-retire-nomad-before-green-cluster.md)).
+If more room is needed later, the board has 4 DDR4 slots. vCPU overcommit is
+fine at this load.
 
 ## How VMs are built
 
@@ -152,9 +154,8 @@ Run it with `just create-vm-template`, then `just metal`.
   `nas`. Keeps 7 daily and 3 monthly. Email to `root@pam` on every run.
 * **Runtime:** about 17 minutes. The last 10 runs (2026-11-28 to 2026-12-07)
   all finished OK.
-* **Off-site:** TODO: confirm whether `/mnt/Primary/backups/proxmox` is in the
-  NAS's B2 Cloud Sync task. If it isn't, losing the NAS and this host together
-  loses every guest.
+* **Off-site:** the NAS copies `/mnt/Primary/backups/proxmox` to Backblaze B2
+  with its other backups ([TrueNAS](./truenas.md#pool-primary)).
 * **Restores:** never tested. #17 tests one.
 
 ## Quirks
@@ -162,9 +163,6 @@ Run it with `just create-vm-template`, then `just metal`.
 * **One disk.** If the NVMe fails, everything on the host is gone. Recovery is
   [Bootstrap from bare metal](#bootstrap-from-bare-metal) plus restores from
   `nas`.
-* **Terraform drift:** `k8s-server` has a 40 GB disk but
-  [metal/main.tf](../../metal/main.tf) says 20 GB. Proxmox can't shrink disks,
-  so check `terraform plan` before applying. Update the code to 40.
 * **Ballooning does nothing.** vm.tf sets `floating` equal to `dedicated`, so
   the balloon minimum is the full amount and the host never reclaims memory.
 * **No template means an index error** in vm.tf instead of a clear message
