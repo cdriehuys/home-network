@@ -3,6 +3,9 @@
 These steps encompass the provisioning steps performed on the bare-metal hosts
 to configure them for running application workloads.
 
+For what the Proxmox host needs before any of this works, and the full rebuild
+order, see the [Proxmox systems page](../docs/systems/proxmox.md).
+
 ## Shell Provisioning
 
 In order to connect to the hosts for provisioning, Ansible expects there to be a

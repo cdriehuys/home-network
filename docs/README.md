@@ -7,7 +7,7 @@ Start here. Each section has its own index.
 | [Runbooks](./runbooks/README.md) | An alert fired or something is broken and you need steps to fix it. |
 | [Decisions](./decisions/README.md) | You want to know why something is set up the way it is. |
 | [Inventory](./inventory/README.md) | You want to know what hardware exists, where it is, and its history. |
-| [Systems](./systems/) | You need facts about a system: hardware, layout, quirks, past incidents. Currently: [TrueNAS](./systems/truenas.md). |
+| [Systems](./systems/) | You need facts about a system: hardware, layout, quirks, past incidents. Currently: [TrueNAS](./systems/truenas.md), [Proxmox](./systems/proxmox.md). |
 
 ## Roadmap
 
@@ -20,16 +20,17 @@ When a piece of work is done, its result goes in the docs here.
 
 These explain how to run the code in their directory.
 
-* [Metal](../metal/README.md): bare-metal hosts, Proxmox API auth
+* [Metal](../metal/README.md): bare-metal hosts, Proxmox API auth. The full Proxmox rebuild order is on the [systems page](./systems/proxmox.md#bootstrap-from-bare-metal).
   * [Packer](../metal/packer/README.md): VM templates
 * [Provisioning](../provisioning/README.md): Ansible for the DNS and Nomad hosts
 * [Vault](../vault/README.md): Vault and the Nomad token
 
 ## Scripts
 
-Run these through `just` (`just --list`, group `nas`). All are read-only on the NAS.
+Run these through `just` (`just --list`). All are read-only on the host they target.
 
 * `just nas-report`: one-shot TrueNAS disk diagnostics ([script](../scripts/truenas-disk-report.sh)).
+* `just pve-report`: one-shot Proxmox host facts for the [systems page](./systems/proxmox.md) ([script](../scripts/proxmox-host-report.sh)).
 * `just nas-snapshot`: regenerate the [disk inventory](./inventory/truenas-disks.md) and check it against [drives.csv](./inventory/drives.csv).
 
 ## Adding docs

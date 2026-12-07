@@ -15,3 +15,6 @@ tfplan
 
 # Ad-hoc NAS diagnostic reports
 nas-report*.txt
+
+# Ad-hoc Proxmox host reports (contain serials and MACs)
+pve-report*.txt

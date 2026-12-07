@@ -144,6 +144,12 @@ apps:
 forward-db port='5432':
     kubectl -n postgres port-forward service/postgres {{ port }}:5432
 
+# Collect Proxmox host facts into a report file (read-only)
+[group('metal')]
+pve-report out='pve-report.txt':
+    ssh root@pve.lan.qidux.com 'sh -s' < scripts/proxmox-host-report.sh > {{ out }}
+    @echo "Wrote {{ out }}. It has serials and MACs: don't commit it."
+
 # Collect TrueNAS disk diagnostics into a report file (read-only)
 [group('nas')]
 nas-report out='nas-report.txt':
