@@ -159,5 +159,5 @@ nas-snapshot:
     trap 'rm -f "${tmp}"' EXIT
     ssh root@freenas.lan.qidux.com 'sh -s' < scripts/truenas-disk-snapshot.sh > "${tmp}"
     mv "${tmp}" docs/inventory/truenas-disks.md
-    scripts/check-drive-inventory.sh docs/inventory/truenas-disks.md docs/inventory/drives.csv
+    scripts/check-drive-inventory.py docs/inventory/truenas-disks.md docs/inventory/drives.csv
     git --no-pager diff --stat -- docs/inventory/

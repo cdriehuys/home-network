@@ -38,6 +38,12 @@ zpool status Primary
 shows an old scrub, no resilver ran: the disk is back but missing recent
 writes. Scrub after step 4 to fix that.
 
+**Still FAULTED with 0/0/0 errors?** FreeBSD may have disabled the disk (see
+the [quirks](../systems/truenas.md#quirks)). Check with
+`dd if=/dev/daN of=/dev/null bs=1m count=100`. If that fails with "Device not
+configured", run `camcontrol reprobe daN`, then `zpool clear` again. If the
+reprobe doesn't work, reseat the disk or reboot.
+
 If errors start climbing on the disk again, it isn't fixed. Go to step 4.
 
 ### 4. Replace the disk with the most errors
@@ -70,4 +76,5 @@ isn't solved; go to Phase 2.
   the check asks, and commit with the reason.
 * No drive left with status `Storage`? Order a new cold spare.
 * Add a row to the [incident history](../systems/truenas.md#incident-history).
-* Test the removed disk on another machine (long SMART test). RMA it or retire it.
+* Test the removed disk on another machine (long SMART test). Keep it as a
+  spare (`Storage`), or RMA/retire it: remove its row from drives.csv.

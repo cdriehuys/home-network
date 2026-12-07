@@ -1,6 +1,7 @@
 # 0002: Drive inventory in the repo
 
 **Date:** 2026-12-07
+**Amended by:** [0003](./0003-inventory-working-drives-only.md) (working drives only)
 
 ## Context
 

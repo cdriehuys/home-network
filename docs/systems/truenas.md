@@ -46,16 +46,28 @@ matching serials from the snapshot to the drive labels.
 
 * **Swap lives on the data disks** (`swap0`/`swap1` are mirrors of `daNp1`).
   If a disk drops out while swap is in use, the whole NAS can hang.
-* **`zpool clear` doesn't always start a resilver.** On 2026-12-07 it brought
-  both faulted disks back with no resilver, so writes they had missed were
-  never copied to them. After a clear, check the `scan:` line, and scrub if
-  no resilver ran.
+* **`zpool clear` doesn't always start a resilver.** On 2026-12-07 no
+  resilver followed the clear. For da5 that was because the disk was still
+  disabled (next item). After a clear, check the `scan:` line and confirm
+  each disk is `ONLINE`. If no resilver ran, scrub.
+* **A dropped disk stays dropped.** After `Invalidating pack` in the log,
+  FreeBSD disables the disk until it's detected again. `zpool clear` leaves it
+  FAULTED with 0/0/0 errors, and reads fail with "Device not configured".
+  SMART still works. Fix: `camcontrol reprobe daN` (or reseat the disk, or
+  reboot), then `zpool clear`.
 * Logs rotate to `/var/log/messages.N.bz2`. Old errors need `bzgrep`.
 
 ## Incident history
 
+Every drive failure, replacement or suspected hardware problem gets a row,
+newest first. Retired drives are removed from the
+[inventory](../inventory/README.md), so this table is the failure record.
+
 | Date | What happened | Cause | Status |
 |------|---------------|-------|--------|
-| 2026-12-07 | da4 (JEJUBZHZ) and da5 (ZA20T1JR), slots 9 and 10 on the same connector, FAULTED together, leaving the pool with no redundancy. Log showed 60s timeouts, a reset, then the disks dropped. SMART, CRC and link counters were clean. | Unknown. Suspects: power to those disks, or the slot 8–11 connector. da4 showed heavy power-loss history (192 = 2275 vs 68 power cycles). | **Open.** da4 replaced with the spare; scrub needed after the resilver. Watch whether da5 or the spare picks up errors. |
+| 2026-12-07 | da4 (JEJUBZHZ) and da5 (ZA20T1JR), slots 9 and 10 on the same connector, FAULTED together, leaving the pool with no redundancy. Log showed 60s timeouts, a reset, then the disks dropped. SMART, CRC and link counters were clean. | Unknown. Suspects: power to those disks, or the slot 8–11 connector. da4 showed heavy power-loss history (192 = 2275 vs 68 power cycles). | **Open.** da4 replaced with the spare (Toshiba, slot 8, which is on the same connector). da5 never came back after the drop: the kernel had disabled it ("Device not configured"), so `zpool clear` couldn't reopen it, and the pool had no redundancy during the Toshiba's resilver. Reseated da5 mid-resilver; it came back ONLINE, with its resilver deferred (`resilver_defer` is enabled). Next: both resilvers finish, then scrub, then watch slot 8–11 for new drops. |
+| 2026-09-01 | JEKW3YJZ (WD100EMAZ) and ZJV4E5TJ (ST12000NM0127, failing SMART) retired the same day. | Unknown failure | Closed |
+| 2025-10-26 | ZJV5JNK8 (ST12000NM0127) taken out of service; SMART checks failing by 2026-08-08. | SMART checks indicate mechanical failure | Closed |
+| 2025-02-21 | ZA21AFNS (ST10000NM0016) died; ZA20T1JR went in. | Unknown symptoms | Closed |
 | 2025-01-09 | ZA216ECC returned after read/write errors (12/366) in about 6 months. | Unknown. Same symptom as 2026-12-07; slot not recorded. | Closed |
 | Before 2026-12 | Repeated read/write errors with clean SMART. Cables swapped once, no effect. | Probably the same as 2026-12-07 | Merged into the 2026-12-07 incident |

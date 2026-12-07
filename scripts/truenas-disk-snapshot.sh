@@ -29,15 +29,20 @@ echo
 echo "| Serial | Model | Capacity | Firmware | Device | HBA target | Pool state | Errors R/W/C | SMART | Power-on h | Power cycles | Realloc (5) | Uncorr (187) | Timeouts (188) | Power-loss retracts (192) | Pending (197) | Offline unc (198) | CRC (199) |"
 echo "|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|"
 
-for d in $(sysctl -n kern.disks | tr ' ' '\n' | grep -E '^a?da[0-9]+$' | sort -V); do
-    info=$(smartctl -i "/dev/$d")
-    attrs=$(smartctl -A "/dev/$d")
+for d in $(sysctl -n kern.disks | tr ' ' '\n' | grep -E '^(a?da|nvd|nda)[0-9]+$' | sort -V); do
+    # smartctl talks to NVMe drives through the controller (nvmeN), not the disk (nvdN/ndaN).
+    case "$d" in
+        nvd*|nda*) n="${d#nvd}"; dev="/dev/nvme${n#nda}" ;;
+        *) dev="/dev/$d" ;;
+    esac
+    info=$(smartctl -i "$dev")
+    attrs=$(smartctl -A "$dev")
 
     serial=$(printf '%s\n' "$info" | sed -n 's/^Serial [Nn]umber: *//p')
-    model=$(printf '%s\n' "$info" | sed -n -e 's/^Device Model: *//p' -e 's/^Product: *//p')
-    capacity=$(printf '%s\n' "$info" | sed -n 's/^User Capacity:.*\[\(.*\)\].*/\1/p')
+    model=$(printf '%s\n' "$info" | sed -n -e 's/^Device Model: *//p' -e 's/^Product: *//p' -e 's/^Model Number: *//p')
+    capacity=$(printf '%s\n' "$info" | sed -n -e 's/^User Capacity:.*\[\(.*\)\].*/\1/p' -e 's/^Total NVM Capacity:.*\[\(.*\)\].*/\1/p')
     firmware=$(printf '%s\n' "$info" | sed -n -e 's/^Firmware Version: *//p' -e 's/^Revision: *//p')
-    health=$(smartctl -H "/dev/$d" | sed -n -e 's/.*result: *//p' -e 's/^SMART Health Status: *//p')
+    health=$(smartctl -H "$dev" | sed -n -e 's/.*result: *//p' -e 's/^SMART Health Status: *//p')
     target=$(printf '%s\n' "$devlist" | awk -v d="$d" '$0 ~ "[(,]" d "[),]" { for (i = 1; i < NF; i++) if ($i == "target") print $(i + 1) }')
 
     gptid=$(printf '%s\n' "$glabels" | awk -v p="${d}p" 'index($2, p) == 1 { print $1; exit }')
