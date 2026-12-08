@@ -4,7 +4,8 @@ k3s_version: "v1.32.1+k3s1"
 extra_server_args: "--flannel-backend=none --disable-network-policy"
 extra_agent_args: ""
 
-token: "change-me-later"
+# Encrypted in vault.yml. See docs/systems/kubernetes.md#join-token.
+token: "{{ k3s_token }}"
 api_endpoint: "{{ groups['k8s_server'][0] }}"
 
 server_group: k8s_server

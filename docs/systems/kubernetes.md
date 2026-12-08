@@ -130,6 +130,8 @@ are manual. Epic #19 removes them; each one links its issue.
    [Proxmox bootstrap](./proxmox.md#bootstrap-from-bare-metal).
 2. **Workstation:**
    * `ansible-galaxy install -r requirements.yml`
+   * `provisioning/.vault_password`, for the k3s join token
+     ([Join token](#join-token)). The devcontainer points Ansible at it.
    * `terraform login` for Terraform Cloud org `cdriehuys-lan`
    * `argocd`, `kubectl`, `helm`, `just`, `jq` (the devcontainer has them)
    * Variables: `proxmox_api_token` in `metal/local.auto.tfvars`
@@ -200,6 +202,49 @@ are manual. Epic #19 removes them; each one links its issue.
 * The fetch writes it world-readable even though the playbook asks for
   `600`, so run `chmod 600 platform/.kubeconfig` after fetching.
 
+## Join token
+
+* The k3s token is `k3s_token` in
+  [metal/group_vars/all/vault.yml](../../metal/group_vars/all/vault.yml),
+  encrypted with Ansible Vault. It uses the same password as `provisioning/`.
+  Read it with `ansible-vault view metal/group_vars/all/vault.yml`.
+* Ansible writes it as `K3S_TOKEN` in `/etc/systemd/system/k3s.service.env`
+  on the server and `k3s-agent.service.env` on agents. Agents use it every
+  time they start, not only to join.
+* Keep it hex (`openssl rand -hex 32`): the k3s-ansible role puts the token
+  inside a regex.
+* Rotated on 2026-12-08. A backup of `k8s-server` from before then needs the
+  old token, `change-me-later`, to start. It's in git history.
+
+### Rotate it
+
+The server's data is encrypted with the token, so do these in order. If you
+restart the server with the new token before step 2, it won't start.
+
+1. Make sure the Proxmox backup of `k8s-server` is recent.
+2. On the server: `sudo k3s token rotate --token <old> --new-token <new>`.
+3. Put the new token in the vault: `ansible-vault edit metal/group_vars/all/vault.yml`.
+4. Write it to the nodes. From `metal/`, with the key from
+   `terraform output -raw provisioning_key_private` (as `just metal-configure`
+   does). Don't run all of `site.yml`: it also upgrades every package.
+
+   ```shell
+   ansible k8s_server -i inventory --private-key "$key" -b -m lineinfile \
+     -a 'path=/etc/systemd/system/k3s.service.env regexp=^K3S_TOKEN= line=K3S_TOKEN={{ k3s_token }}'
+   ansible k8s_agents -i inventory --private-key "$key" -b -m lineinfile \
+     -a 'path=/etc/systemd/system/k3s-agent.service.env regexp=^K3S_TOKEN= line=K3S_TOKEN={{ k3s_token }}'
+   ```
+
+5. `sudo systemctl restart k3s` on the server. Wait for `kubectl get nodes`
+   to answer. This can take an hour if the datastore needs compacting (see
+   [Quirks](#quirks)).
+6. `sudo systemctl restart k3s-agent` on each agent, one at a time. Wait for
+   it to be `Ready` before the next.
+7. Check: rerun step 4 with `--check`. Every host should say `SUCCESS`, not
+   `CHANGED`. `site.yml --check` doesn't work: the k3s role fails in check
+   mode. The old token should now get a 401:
+   `curl -sk -o /dev/null -w '%{http_code}' -u node:<old> https://192.168.1.5:6443/v1-k3s/config`.
+
 ## Quirks
 
 * **`metal-fetch-kubeconfig` can skip the fetch.** It checks
@@ -207,9 +252,6 @@ are manual. Epic #19 removes them; each one links its issue.
   `platform/.kubeconfig`. If any default context works, it exits early and
   leaves a stale `platform/.kubeconfig`. Fix: delete the file and run
   `KUBECONFIG=platform/.kubeconfig just metal-fetch-kubeconfig`.
-* **Plaintext join token.** `token: "change-me-later"` in
-  [k3s.yml](../../metal/group_vars/all/k3s.yml) is committed to a public repo
-  (#11).
 * **Hidden ordering in platform/.** `wildcard_cert` has no `depends_on` on
   cert-manager, and the `argocd` copy of `lan-wildcard-tls` relies on
   reflector without declaring it (#20, #21).
