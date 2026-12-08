@@ -7,8 +7,7 @@ metadata:
     app: home-assistant
 
 spec:
-  # 0 until the cutover copies the data in (docs/systems/home-assistant.md).
-  replicas: 0
+  replicas: 1
   # SQLite on a ReadWriteOnce volume: never run two at once.
   strategy:
     type: Recreate
