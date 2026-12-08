@@ -58,7 +58,7 @@ there is no HA: one control-plane node, one disk.
 | Argo CD | chart `argo-cd` 7.6.9 | [platform/main.tf](../../platform/main.tf) | Namespace `argocd`. Server runs `--insecure`; TLS ends at the ingress. Local account `provisioner` (API key + login, `role:admin`) is what `apps/` uses. |
 | cert-manager | v1.17.2 | [platform/cert-manager.tf](../../platform/cert-manager.tf) | ClusterIssuers `letsencrypt-production` and `letsencrypt-staging`, Cloudflare DNS-01. Issues `lan-wildcard-tls` in `default` for `proxy2.lan.qidux.com` and `*.proxy2.lan.qidux.com`. |
 | reflector | v9.1.37 | [platform/cert-manager.tf](../../platform/cert-manager.tf) | Copies `default/lan-wildcard-tls` into other namespaces. Today only `argocd` asks for it in platform/; app namespaces do it in their manifests. |
-| sealed-secrets | chart 2.17.0 | Argo CD app [apps/sealed-secrets](../../apps/sealed-secrets/) | Controller `sealed-secrets-controller` in `kube-system`. Its key exists only in the cluster (#23). |
+| sealed-secrets | chart 2.17.0 | Argo CD app [apps/sealed-secrets](../../apps/sealed-secrets/) | Controller `sealed-secrets` in `kube-system`, not the chart's usual `sealed-secrets-controller`, so `kubeseal` needs `--controller-name sealed-secrets`. Chart repo is `https://bitnami.github.io/sealed-secrets`; the old `bitnami-labs` URL returns 404. Its key exists only in the cluster (#23). |
 | Traefik | 2.11.10 (chart 27.0.201+up27.0.2) | k3s built-in | The only IngressClass. servicelb exposes ports 80 and 443 on all four node IPs (.5–.8). |
 | Local storage | k3s built-in | k3s | `local-path` StorageClass. See [Storage](#storage). |
 
@@ -91,10 +91,8 @@ On 2026-12-08 every app was `Synced` and `Healthy` except:
 * **prometheus:** `Progressing`. It has been crash-looping for 142 days (over
   40,000 restarts) because `prometheus.yml` is missing. It's being dropped
   (#25).
-* **sealed-secrets:** sync `Unknown`. Argo CD's `helm dependency build`
-  fails ("no cached repository"). The controller still runs from its last
-  sync. [Chart.yaml](../../apps/sealed-secrets/Chart.yaml) is also named
-  `sabnzbd`, a copy-paste leftover.
+* **sealed-secrets:** sync `Unknown`, because its chart repository had moved
+  (see the platform table). Fixed in #40.
 
 ## Storage
 

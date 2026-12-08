@@ -1,2 +1,3 @@
-sealed-secrets:
-  fullNameOverride: sealed-secrets-controller
+# The controller is named `sealed-secrets`, not the chart's documented
+# `sealed-secrets-controller`, so kubeseal needs `--controller-name sealed-secrets`.
+sealed-secrets: {}

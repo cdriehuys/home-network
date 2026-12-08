@@ -1,5 +1,9 @@
 apiVersion: v2
-name: sabnzbd
-description: A Helm chart for SABnzbd
-type: application
+name: sealed-secrets
+description: Wrapper for the Sealed Secrets controller
 version: 0.0.0
+
+dependencies:
+  - name: sealed-secrets
+    version: 2.17.0
+    repository: https://bitnami.github.io/sealed-secrets
