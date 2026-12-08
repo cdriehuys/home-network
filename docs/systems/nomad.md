@@ -35,7 +35,7 @@ live in the READMEs next to the code; this page links to them.
 | nomad1–3 | LXC 105–107 | Nomad servers (nomad1 leader, UI) and Consul agents | .228, .47, .198 |
 | nomadcompute1 | VM 109 (`nomad-compute-1`) | Nomad client, `meta.cluster=compute`, Docker. Z-Wave stick. | .64 |
 | nomadcompute2 | VM 108 (`nomad-compute-2`) | Nomad client, `meta.cluster=compute`, Docker | .203 |
-| ns1, ns2 | Raspberry Pis | DNS. Nomad client (`meta.cluster=dns`, `raw_exec`), Consul agent | .2, .3 |
+| ns1, ns2 | Raspberry Pis | DNS and Tailscale exit nodes. Consul agent (until #31). No Nomad client since #33. | .2, .3 |
 | bedmirror | Raspberry Pi | Magic Mirror kiosk. Consul agent only. | .200 |
 
 Sizes are in the [Proxmox guests table](./proxmox.md#guests). Proxmox names
@@ -80,9 +80,6 @@ on `bedmirror` itself. Ansible registers it in Consul
 * zwave-js runs `11.5.2`; [the file](../../provisioning/files/nomad/zwave-js.hcl) says `9.29.0`.
 * magic-mirror was last submitted in 2023-12. The file adds a Todoist module
   (`secrets/todoist`) that isn't deployed.
-* [tailscale.hcl](../../provisioning/files/nomad/tailscale.hcl) isn't
-  registered in Nomad at all. The Pis get Tailscale from the
-  `artis3n.tailscale` role in [dns.yml](../../provisioning/dns.yml) (#33).
 
 ## Storage
 
@@ -117,7 +114,7 @@ Only the nightly Proxmox backup of the VM covers them
   | `google/home-assistant` | Google Cloud project ID and service account JSON | home-assistant |
   | `google/calendar/personal` | Calendar ICS URL | magic-mirror |
   | `todoist` | Access token, project ID | Nothing deployed (see drift above) |
-  | `tailscale` | Auth key (30m advisory TTL) | Nothing: tailscale.hcl isn't deployed |
+  | `tailscale` | Auth key (30m advisory TTL) | Nothing. The Pis get Tailscale from the `artis3n.tailscale` role in [dns.yml](../../provisioning/dns.yml) (#33) |
   | `personal` | Email address | Nothing found in this repo |
 
   Checked against the live key list on 2026-12-08. Vault also has **one key
