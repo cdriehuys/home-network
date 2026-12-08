@@ -33,6 +33,10 @@ variable "apps" {
       namespace = "house-docs"
       path = "apps/house-docs"
     }
+    "magic-mirror" = {
+      namespace = "magic-mirror"
+      path      = "apps/magic-mirror"
+    }
     "node-exporter" = {
       namespace = "monitoring"
       path      = "apps/node-exporter"

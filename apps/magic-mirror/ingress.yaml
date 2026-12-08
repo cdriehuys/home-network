@@ -1,0 +1,23 @@
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: magic-mirror-ingress
+  namespace: magic-mirror
+
+spec:
+  rules:
+    - host: &host magic-mirror.proxy2.lan.qidux.com
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: magic-mirror
+                port:
+                  name: http
+
+  tls:
+    - hosts:
+        - *host
+      secretName: lan-wildcard-tls

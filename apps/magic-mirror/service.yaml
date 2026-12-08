@@ -1,0 +1,14 @@
+apiVersion: v1
+kind: Service
+metadata:
+  name: magic-mirror
+  namespace: magic-mirror
+
+spec:
+  selector:
+    app: magic-mirror
+  ports:
+    - protocol: TCP
+      port: 80
+      targetPort: http
+      name: http

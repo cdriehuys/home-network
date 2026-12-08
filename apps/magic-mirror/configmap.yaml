@@ -1,0 +1,73 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: magic-mirror-config
+  namespace: magic-mirror
+
+data:
+  # MagicMirror v2.35+ substitutes ${VAR} from the environment. Variables named
+  # SECRET_* stay on the server: the browser gets a placeholder instead.
+  # https://docs.magicmirror.builders/configuration/introduction.html
+  config.js: |
+    let config = {
+        address: "0.0.0.0",
+        port: 8080,
+        basePath: "/",
+        // Requests come from the ingress controller's pod IP, not the LAN, so
+        // a LAN allowlist would block everything. The ingress is LAN-only.
+        ipWhitelist: [],
+
+        language: "en",
+        locale: "en-US",
+        logLevel: ["INFO", "LOG", "WARN", "ERROR"],
+        timeFormat: 24,
+        units: "imperial",
+
+        modules: [
+            {
+                module: "alert",
+            },
+            {
+                module: "clock",
+                position: "top_left"
+            },
+            {
+                module: "weather",
+                position: "top_right",
+                config: {
+                    type: "current",
+                    weatherProvider: "weathergov",
+                    apiBase: "https://api.weather.gov/points/",
+                    lat: "${LATITUDE}",
+                    lon: "${LONGITUDE}",
+                    roundTemp: true,
+                }
+            },
+            {
+                module: "weather",
+                position: "top_right",
+                config: {
+                    type: "forecast",
+                    weatherProvider: "weathergov",
+                    apiBase: "https://api.weather.gov/points/",
+                    lat: "${LATITUDE}",
+                    lon: "${LONGITUDE}",
+                    roundTemp: true,
+                }
+            },
+            {
+                module: "calendar",
+                position: "bottom_left",
+                config: {
+                    calendars: [
+                        {
+                            url: "${SECRET_CALENDAR_URL}"
+                        },
+                    ]
+                }
+            },
+        ]
+    };
+
+    /*************** DO NOT EDIT THE LINE BELOW ***************/
+    if (typeof module !== "undefined") {module.exports = config;}

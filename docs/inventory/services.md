@@ -37,10 +37,10 @@ this page is the one table to check before moving or dropping anything.
 | prometheus | k8s | `monitoring` | `local-path` on `k8s-agent-3` | Proxmox nightly | **Dropping** (#25). Crash-looping. |
 | node-exporter | k8s | `monitoring` | None | Nothing to back up | **Dropping** (#25) |
 | house-docs | k8s | `house-docs` | None | Nothing to back up | **Dropping** (#25) |
+| magic-mirror | k8s | `magic-mirror` | None. Config is in git, secrets are SealedSecrets. | Rebuilt from code | The Nomad copy is retired in #30 |
 | traefik | Nomad | `traefik` | ACME certs on NFS `/mnt/Primary/nomad/traefik-certs` | B2 | Replaced (#31) |
 | home-assistant | Nomad | `home-assistant` | State on NFS `/mnt/Primary/nomad/home-assistant`. Config in the `home-assistant` GitHub repo. Secrets in Vault. | State: B2. Config: GitHub. Secrets: see Vault. | Moving to k8s (#32) |
 | zwave-js | Nomad | `zwave-js` | NFS `/mnt/Primary/nomad/zwave-js` | B2 | Moving to k8s (#32) |
-| magic-mirror | Nomad | `magic-mirror` | NFS `/mnt/Primary/nomad/magic-mirror` | B2 | Moving to k8s (#30) |
 | Two private jobs | Nomad | Not in this repo | Local disk and NFS | Partly | Moving (#36) |
 | Vault | LXC 110–111 | `vault1`, `vault2` | Stored in Consul | Through Consul | **Retiring** (#34, #35) |
 | Consul | LXC 102–104 | `consul1`–`consul3` | LXC disks, including all of Vault's data | Proxmox nightly | **Retiring** (#35) |
