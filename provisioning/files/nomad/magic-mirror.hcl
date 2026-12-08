@@ -71,7 +71,7 @@ job "magic-mirror" {
             }
 
             config {
-                image = "registry.proxy.lan.qidux.com/magic-mirror:latest"
+                image = "registry.proxy2.lan.qidux.com/magic-mirror:v2.23.0"
                 ports = ["http"]
 
                 command = "npm"

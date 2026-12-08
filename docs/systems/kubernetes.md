@@ -78,7 +78,7 @@ how it's backed up is in the [service inventory](../inventory/services.md).
 | sonarr, radarr | `media` | `local-path` config, NFS media and backups | |
 | prowlarr | `media` | `local-path` config, NFS backups | |
 | sabnzbd | `media` | `local-path` config, NFS media and backups | |
-| registry | `registry` | NFS | Static PV in [apps/registry/pv.yaml](../../apps/registry/pv.yaml) |
+| registry | `registry` | NFS | Static PV in [apps/registry/pv.yaml](../../apps/registry/pv.yaml). No auth. Serves the Nomad magic-mirror image ([image](./nomad.md#magic-mirror-image)) and house-docs. |
 | sealed-secrets | `kube-system` | none | See above |
 | grafana, prometheus, node-exporter | `monitoring` | `local-path` | Being dropped (#25) |
 | house-docs | `house-docs` | none | Being dropped (#25) |
@@ -104,6 +104,9 @@ On 2026-12-08 every app was `Synced` and `Healthy` except:
 NFS exports used: `/mnt/Primary/Media`, `/mnt/Primary/backups/media-downloaders`,
 `/mnt/Primary/applications/registry` (pool details on the
 [TrueNAS page](./truenas.md)). The PVs claim `1Gi` but NFS doesn't enforce it.
+Apps that run as root need the share settings in
+[NFS shares](./truenas.md#nfs-shares). Without them, writes fail and reads
+still work.
 
 `local-path` volumes live on one VM's disk, so the pod is pinned to that
 node. Their only backup is the nightly Proxmox backup of the whole VM

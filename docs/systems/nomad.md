@@ -64,8 +64,7 @@ data is backed up is in the [service inventory](../inventory/services.md).
 | traefik | `traefik:v2.11.18` | nomadcompute1 (any compute node can run it) | ports 80, 443, 8080 on the host | `cloudflare` | `/nfs/nomad/traefik-certs/production` (ACME certs) | #31 |
 | home-assistant | `home-assistant:2025.10.3` and `cloudflared:latest` | nomadcompute1 | `homeassistant`, host port 8123, plus a Cloudflare tunnel | `home/location`, `google/home-assistant`, `cloudflare/tunnels/home-assistant` | `/nfs/nomad/home-assistant` | #32 |
 | zwave-js | `zwave-js-ui:11.5.2` | nomadcompute1 only (`meta.zwave_device`) | `zwave`, `ws.zwave` | none | `/nfs/nomad/zwave-js/store` | #32 |
-| magic-mirror | `registry.proxy…/magic-mirror:latest` | nomadcompute1 | `magic-mirror` | `home/location`, `google/calendar/personal` | `/nfs/nomad/magic-mirror/{config,css}` | #30 |
-| docker-registry | `registry:2.8.1` | nomadcompute1 | `registry` | none | `/nfs/nomad/docker-registry` | #29 |
+| magic-mirror | `registry.proxy2…/magic-mirror:v2.23.0` (see [image](#magic-mirror-image)) | nomadcompute2 (any compute node) | `magic-mirror` | `home/location`, `google/calendar/personal` | `/nfs/nomad/magic-mirror/{config,css}` | #30 |
 | prometheus | `prom/prometheus:v2.54.1` | nomadcompute2 only (pinned by name) | `prometheus` | none | `/opt/prometheus` on nomadcompute2's local disk | Dropped (#41). **Not in this repo.** |
 | Two private jobs | Not in this repo | One per compute node, pinned by name | Under `proxy` | none | Local disk and NFS | #36 |
 
@@ -167,11 +166,12 @@ one.
    `artifact` block). Location and Google credentials come from Vault. State
    is on NFS. Moving HA (#32) needs all three, and the Vault values have to
    become SealedSecrets (#34).
-7. **magic-mirror depends on two other jobs.** Its image is
-   `registry.proxy.lan.qidux.com/magic-mirror:latest`, pulled from the
-   docker-registry job through Traefik. Retiring the registry (#29) or
-   Traefik (#31) first breaks its next pull. The `bedmirror` kiosk loads
-   `https://magic-mirror.proxy.lan.qidux.com`.
+7. **magic-mirror pulls from the Kubernetes registry.** Its image is in
+   [apps/registry](../../apps/registry/) at `registry.proxy2.lan.qidux.com`
+   (servicelb on .5–.8). If that registry or its DNS is down, the job's next
+   pull fails. The Nomad docker-registry job was retired in #29. The
+   `bedmirror` kiosk loads `https://magic-mirror.proxy.lan.qidux.com`
+   through Nomad's Traefik (#31).
 8. **Every Traefik certificate needs the Cloudflare token in Vault.** ACME
    DNS-01 runs inside the traefik job. The certs persist on NFS, so this only
    matters when a renewal is due or the volume is lost.
@@ -185,6 +185,9 @@ one.
   ([nomad.yml](../../provisioning/nomad.yml)). Unused by any job.
 * **Old host volumes** for prowlarr, radarr, sabnzbd and sonarr (`/opt/*`)
   are still defined on both compute nodes. Those apps run on Kubernetes now.
+  So is `docker-registry` (`/nfs/nomad/docker-registry`), whose job was
+  retired in #29. [nomad.yml](../../provisioning/nomad.yml) still lists it;
+  #35 removes the role.
 * **Traefik's dashboard is open** on port 8080 of nomadcompute1
   (`api.insecure: true`).
 * **`cloudflared:latest`** isn't pinned, so a restart can change its version.
@@ -193,3 +196,19 @@ one.
 * **Jobs aren't deployed by any automation.** Ansible provisions the hosts,
   but someone ran `nomad job run` by hand, so the files drift (see
   [Jobs](#jobs)).
+
+## magic-mirror image
+
+Built by hand on 2023-04-17. Its Dockerfile isn't in any repo, so this is
+reconstructed from the image history. #30 rebuilds it from a Dockerfile.
+
+* Base `node:18.16.0-alpine`, amd64 only, `NODE_ENV=production`.
+* MagicMirror `v2.23.0`, cloned from `github.com/MichMich/MagicMirror` into
+  `/opt/magic_mirror`, then `npm run install-mm`.
+* `MMM-Todoist` cloned from `github.com/cbrooker/MMM-Todoist` (`master`) into
+  `modules/`, then `npm install`.
+* Entrypoint `npm run server`. No config in the image: the job mounts
+  `config.js` and `css/`.
+* Tags `latest` and `v2.23.0`, same manifest digest
+  `sha256:da48436dd76e461490883392d46db0707a81922cdc4016e0869280a02f309580`.
+  Copied byte for byte from the old Nomad registry in #29.

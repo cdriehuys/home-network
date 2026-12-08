@@ -31,7 +31,7 @@ this page is the one table to check before moving or dropping anything.
 | sabnzbd | k8s | `media` | Config: `local-path` on `k8s-server`. Media: NFS `/mnt/Primary/Media`. | Config: B2, from the app's built-in backup job; also Proxmox nightly. Media: No. | Config moves to new storage (#18) |
 | *arr app backups | k8s | `media` | NFS `/mnt/Primary/backups/media-downloaders`, mounted at `/backups` in sonarr, radarr, prowlarr and sabnzbd | B2 | Restore one from the app's own backup settings |
 | homepage | k8s | `homepage` | None | Nothing to back up | |
-| registry | k8s | `registry` | NFS `/mnt/Primary/applications/registry` | B2 | |
+| registry | k8s | `registry` | NFS `/mnt/Primary/applications/registry` | B2 | Serves the magic-mirror image to Nomad, and house-docs until #25 |
 | sealed-secrets | k8s | `kube-system` | Signing keys, in the k3s datastore on `k8s-server` | Proxmox nightly only | Key backup (#23) |
 | grafana | k8s | `monitoring` | `local-path` on `k8s-agent-1` | Proxmox nightly | **Dropping** (#25) |
 | prometheus | k8s | `monitoring` | `local-path` on `k8s-agent-3` | Proxmox nightly | **Dropping** (#25). Crash-looping. |
@@ -41,7 +41,6 @@ this page is the one table to check before moving or dropping anything.
 | home-assistant | Nomad | `home-assistant` | State on NFS `/mnt/Primary/nomad/home-assistant`. Config in the `home-assistant` GitHub repo. Secrets in Vault. | State: B2. Config: GitHub. Secrets: see Vault. | Moving to k8s (#32) |
 | zwave-js | Nomad | `zwave-js` | NFS `/mnt/Primary/nomad/zwave-js` | B2 | Moving to k8s (#32) |
 | magic-mirror | Nomad | `magic-mirror` | NFS `/mnt/Primary/nomad/magic-mirror` | B2 | Moving to k8s (#30) |
-| docker-registry | Nomad | `docker-registry` | NFS `/mnt/Primary/nomad/docker-registry` | B2 | **Dropping** (#29) |
 | prometheus (Nomad) | Nomad | `prometheus` | `/opt/prometheus` on `nomad-compute-2`'s disk | Proxmox nightly | **Dropping** (#41) |
 | Two private jobs | Nomad | Not in this repo | Local disk and NFS | Partly | Moving (#36) |
 | Vault | LXC 110–111 | `vault1`, `vault2` | Stored in Consul | Through Consul | **Retiring** (#34, #35) |
@@ -52,6 +51,10 @@ this page is the one table to check before moving or dropping anything.
 | Magic Mirror kiosk and `mm-controller` | Pi | `bedmirror` | None. Config from Ansible ([magic-mirror.yml](../../provisioning/magic-mirror.yml)). | Rebuilt from code | |
 | Plex | Proxmox VM 101 | `Plex` | Config on its guest disk. Media from the NAS (not checked). | Config: Proxmox nightly. Media: No. | Made by hand. Adopt with Ansible (#1). |
 | Proxmox guest backups | NAS | `freenas` | NFS `/mnt/Primary/backups/proxmox` | B2 | Restores untested (#17) |
+
+Retired: the Nomad docker-registry job (#29). Its data,
+`/mnt/Primary/nomad/docker-registry`, is kept (and on B2) for rollback until
+#30 closes. Delete it after that.
 
 Not deployed: `apps/flight-school` and `apps/postgres` are commented out in
 [apps/vars.tf](../../apps/vars.tf). Both are **being dropped** (#25).

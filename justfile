@@ -168,6 +168,21 @@ nas-report out='nas-report.txt':
     ssh root@freenas.lan.qidux.com 'sh -s' < scripts/truenas-disk-report.sh > {{ out }}
     @echo "Wrote {{ out }}. Interpret it with docs/runbooks/truenas-disk-errors-smart-clean.md"
 
+# Print the TrueNAS NFS shares' mapping and host settings (read-only)
+[group('nas')]
+nas-shares:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    ssh root@freenas.lan.qidux.com 'midclt call sharing.nfs.query' | jq -r '
+      def ug(u; g): [u, g] | map(select(. != null and . != "")) | join(":");
+      .[] | [((.paths // [.path]) | join(",")),
+             (if .enabled then "on" else "off" end),
+             (if .ro then "ro" else "rw" end),
+             "maproot=\(ug(.maproot_user; .maproot_group))",
+             "mapall=\(ug(.mapall_user; .mapall_group))",
+             "hosts=\(((.networks // []) + (.hosts // [])) | if length == 0 then "any" else join(" ") end)"]
+      | @tsv' | column -t -s $'\t'
+
 # Regenerate the TrueNAS disk snapshot and check it against the drive inventory
 [group('nas')]
 nas-snapshot:

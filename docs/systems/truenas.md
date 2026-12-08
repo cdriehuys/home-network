@@ -8,6 +8,8 @@ Reference facts for the NAS. Steps for fixing problems live in the
 * **Alerts:** email from TrueNAS
 * **Diagnostics:** `just nas-report` collects pool, SMART, link and log data
   in one run ([script](../../scripts/truenas-disk-report.sh)).
+* **NFS shares:** [NFS shares](#nfs-shares). `just nas-shares` prints the live
+  settings.
 * **Disks:** [inventory](../inventory/README.md). `just nas-snapshot`
   regenerates the list of attached disks; git history holds past snapshots.
 
@@ -26,6 +28,42 @@ Reference facts for the NAS. Steps for fixing problems live in the
   registry in [`apps/registry/pv.yaml`](../../apps/registry/pv.yaml).
 * **Spare:** keep one cold spare on hand: a drive with status `Storage` in
   [drives.csv](../inventory/drives.csv).
+
+## NFS shares
+
+The NAS was rebuilt in 2026 without a record of its share settings or dataset
+permissions, so some came back wrong. This section is that record. Set shares
+under **Sharing → Unix Shares (NFS) → Edit → Advanced Options**. On CORE a
+share covers only its own dataset, not child datasets: a share's
+subdirectories are covered only if they aren't datasets of their own.
+`just nas-shares` prints the live settings.
+
+Live on 2026-12-08:
+
+| Share (dataset) | Clients | Maproot | Hosts | Permissions | Covers |
+|-----------------|---------|---------|-------|-------------|--------|
+| `/mnt/Primary/applications` | k8s nodes | `root:wheel` | 192.168.1.5–.8 | 755, owned by root, no ACL | `registry/` ([apps/registry](../../apps/registry/pv.yaml)) |
+| `/mnt/Primary/backups` | k8s nodes | none (root squashed) | any | 777 with ACL | `media-downloaders/`, the *arr apps' scheduled backups |
+| `/mnt/Primary/backups/proxmox` | Proxmox host | none (root squashed) | any | 777 with ACL. Files are written as uid 65534. | [Proxmox backups](./proxmox.md#backups) |
+| `/mnt/Primary/Media` | k8s nodes; Nomad compute nodes until #35 | `root` | any | 777 with ACL | Media for sonarr, radarr and sabnzbd |
+| `/mnt/Primary/nomad` | Nomad compute nodes | `root` | any | 777 with ACL | Nomad host volumes ([Nomad storage](./nomad.md#storage)). Removed with Nomad (#35). |
+
+All are read-write, Mapall empty, and enabled.
+
+**What a client needs:** a client that writes as root needs either Maproot
+`root` or a directory it can write to as the squashed user (777, as on
+`backups`). `applications` has no ACL and is 755, so the registry, which runs
+as root, needs Maproot `root`. Without it, pushes fail with
+`mkdir … permission denied` while pulls still work (#29). Give Maproot
+`root` only to the hosts that need it: it gives them root on the dataset.
+
+**Open to the whole LAN:** `Media` and `nomad` have Maproot `root` and no host
+limit, so any machine on the LAN can mount them with root on the data. The
+`backups` shares have no host limit either. TODO: limit each to the clients
+in the table.
+
+When a write to NFS fails, compare the share with this table and check the
+directory's owner and mode from the client. Record any change here.
 
 ## HBA
 
