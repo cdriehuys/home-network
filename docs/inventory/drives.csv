@@ -1,6 +1,6 @@
 Serial,Vendor,Model,Capacity,Host,First Use,Status,Comments
 S5H7NS0N407270Z,Samsung,970 EVO,500GB,freenas,<2025-01-01,In Use,Boot drive
-JEJUBZHZ,Western Digital,WD100EMAZ,10TB,freenas,<2025-01-01,Suspect,"Replaced 2026-12-07 after persistent read errors that came back right after `zpool clear`; was da4, HBA slot 9. Still attached while the replacement resilvers; clear Host once pulled. Test before deciding: spare, RMA, or retire (then remove this row). SMART 192 = 2275 at removal"
+JEJUBZHZ,Western Digital,WD100EMAZ,10TB,,<2025-01-01,Suspect,"Replaced 2026-12-07 after persistent read errors that came back right after `zpool clear`; was da4, HBA slot 9. Test before deciding: spare or retire"
 ZA211E3R,Seagate,ST10000NM0016,10TB,freenas,<2025-01-01,In Use,
 ZA25YR0G,Seagate,ST10000NM0016,10TB,freenas,<2025-01-01,In Use,
 ZA20T1JR,Seagate,ST10000NM0016,10TB,freenas,2025-02-21,Suspect,"Warranty replacement for ZA216ECC; 6 read, 125 write errors. FAULTED together with JEJUBZHZ on 2026-12-07 (da5, HBA slot 10)"
