@@ -79,7 +79,7 @@ how it's backed up is in the [service inventory](../inventory/services.md).
 | prowlarr | `media` | `local-path` config, NFS backups | |
 | sabnzbd | `media` | `local-path` config, NFS media and backups | |
 | magic-mirror | `magic-mirror` | none | Community image `karsten13/magicmirror`, pinned by digest. `config.js` is a ConfigMap; secrets come from a SealedSecret as env vars (`SECRET_*` ones stay server-side). A ConfigMap change needs `kubectl -n magic-mirror rollout restart deploy/magic-mirror`: it's mounted with `subPath`, so the pod never sees updates. The `bedmirror` kiosk loads it. |
-| registry | `registry` | NFS | Static PV in [apps/registry/pv.yaml](../../apps/registry/pv.yaml). No auth. Serves the Nomad magic-mirror image ([image](./nomad.md#magic-mirror-image)) and house-docs. |
+| registry | `registry` | NFS | Static PV in [apps/registry/pv.yaml](../../apps/registry/pv.yaml). No auth. Serves only house-docs, so it can go with it (#25). |
 | sealed-secrets | `kube-system` | none | See above |
 | grafana, prometheus, node-exporter | `monitoring` | `local-path` | Being dropped (#25) |
 | house-docs | `house-docs` | none | Being dropped (#25) |
