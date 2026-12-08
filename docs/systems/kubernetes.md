@@ -28,7 +28,7 @@ READMEs next to the code; this page links to them.
 | VM | IP | vCPU | RAM | Disk | Role |
 |----|----|------|-----|------|------|
 | `k8s-server` | 192.168.1.5 | 2 | 4 GB | 40 GB | k3s server (control plane, SQLite datastore). Also runs pods: it has no taint. |
-| `k8s-agent-1` | 192.168.1.6 | 2 | 4 GB | 30 GB | k3s agent |
+| `k8s-agent-1` | 192.168.1.6 | 2 | 4 GB | 30 GB | k3s agent. Has the Z-Wave stick: the one deliberately pinned node ([Home Assistant](./home-assistant.md#pinning)). |
 | `k8s-agent-2` | 192.168.1.7 | 2 | 4 GB | 30 GB | k3s agent |
 | `k8s-agent-3` | 192.168.1.8 | 2 | 4 GB | 30 GB | k3s agent |
 
@@ -82,6 +82,8 @@ how it's backed up is in the [service inventory](../inventory/services.md).
 | sabnzbd | `media` | `local-path` config, NFS media and backups | |
 | magic-mirror | `magic-mirror` | none | Community image `karsten13/magicmirror`, pinned by digest. `config.js` is a ConfigMap; secrets come from a SealedSecret as env vars (`SECRET_*` ones stay server-side). A ConfigMap change needs `kubectl -n magic-mirror rollout restart deploy/magic-mirror`: it's mounted with `subPath`, so the pod never sees updates. The `bedmirror` kiosk loads it. |
 | sealed-secrets | `kube-system` | none | See above |
+| home-assistant | `home-assistant` | `local-path` config, NFS backups | HA plus a cloudflared sidecar. See [Home Assistant](./home-assistant.md). |
+| zwave-js | `home-assistant` | `local-path` store, the USB stick | Pinned to the node labelled `home-network/zwave-stick=true`. See [Home Assistant](./home-assistant.md#pinning). |
 
 `apps/whoami` has manifests but no Application.
 
@@ -102,7 +104,7 @@ On 2026-12-08 every app was `Synced` and `Healthy` except:
 
 | StorageClass | Backed by | Used by | Defined in |
 |--------------|-----------|---------|------------|
-| `local-path` | A directory on the node the pod first ran on | App config (the *arrs, sabnzbd, the private apps) | k3s built-in |
+| `local-path` | A directory on the node the pod first ran on | App config (the *arrs, sabnzbd, Home Assistant, zwave-js, the private apps) | k3s built-in |
 | `nfs-shared` | Static PVs on TrueNAS `freenas.lan.qidux.com`. No provisioner: each PV is written by hand. | Media and backups (`media` namespace), the private apps | [platform/storage.tf](../../platform/storage.tf) |
 
 NFS exports used: `/mnt/Primary/Media`, `/mnt/Primary/backups/media-downloaders`,
@@ -121,6 +123,8 @@ node. Their only backup is the nightly Proxmox backup of the whole VM
 |--------|------|------|
 | sabnzbd config | `k8s-server` | 256 Mi |
 | sonarr config | `k8s-agent-1` | 1 Gi |
+| Home Assistant config | `k8s-agent-1` | 2 Gi |
+| zwave-js store | `k8s-agent-1` | 1 Gi |
 | prowlarr config | `k8s-agent-2` | 256 Mi |
 | radarr config | `k8s-agent-3` | 256 Mi |
 | Private app config | `k8s-agent-3` | 1 Gi |
@@ -331,7 +335,11 @@ restart the server with the new token before step 2, it won't start.
 * **`letsencrypt-staging` is unused.** It's there for testing issuance
   without rate limits.
 * **The *arrs use `local-path` for config,** so each pod is pinned to the
-  node that holds its volume. If that VM is lost, so is the config.
+  node that holds its volume. If that VM is lost, so is the config. Home
+  Assistant and zwave-js are the same.
+* **zwave-js is pinned to the Z-Wave stick's node.** Draining `k8s-agent-1`
+  leaves it `Pending`. To move the stick, follow
+  [Move the Z-Wave stick](./home-assistant.md#move-the-z-wave-stick-to-another-node).
 * **Client certificates expire after a year,** and k3s renews them only
   when it starts. Nothing restarted k3s between 2025-10-28 and 2026-10-28, so
   every client certificate expired and the kubeconfig got `Unauthorized`.

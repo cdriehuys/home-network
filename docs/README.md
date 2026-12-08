@@ -7,7 +7,7 @@ Start here. Each section has its own index.
 | [Runbooks](./runbooks/README.md) | An alert fired or something is broken and you need steps to fix it. |
 | [Decisions](./decisions/README.md) | You want to know why something is set up the way it is. |
 | [Inventory](./inventory/README.md) | You want to know what hardware and services exist, where they are, and their history. Start with [services](./inventory/services.md) for what runs where and what's backed up. |
-| [Systems](./systems/) | You need facts about a system: hardware, layout, quirks, past incidents. Currently: [TrueNAS](./systems/truenas.md), [Proxmox](./systems/proxmox.md), [Kubernetes](./systems/kubernetes.md), [Nomad, Consul and Vault](./systems/nomad.md). |
+| [Systems](./systems/) | You need facts about a system: hardware, layout, quirks, past incidents. Currently: [TrueNAS](./systems/truenas.md), [Proxmox](./systems/proxmox.md), [Kubernetes](./systems/kubernetes.md), [Home Assistant and Z-Wave](./systems/home-assistant.md), [Nomad, Consul and Vault](./systems/nomad.md). |
 
 ## Roadmap
 

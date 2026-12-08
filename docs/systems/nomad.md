@@ -62,18 +62,15 @@ data is backed up is in the [service inventory](../inventory/services.md).
 | Job | Runs (live image) | Placed on | Hostname | Vault paths | Data | Retired by |
 |-----|-------------------|-----------|----------|-------------|------|------------|
 | traefik | `traefik:v2.11.18` | nomadcompute1 (any compute node can run it) | ports 80, 443, 8080 on the host | `cloudflare` | `/nfs/nomad/traefik-certs/production` (ACME certs) | #31 |
-| home-assistant | `home-assistant:2025.10.3` and `cloudflared:latest` | nomadcompute1 | `homeassistant`, host port 8123, plus a Cloudflare tunnel | `home/location`, `google/home-assistant`, `cloudflare/tunnels/home-assistant` | `/nfs/nomad/home-assistant` | #32 |
-| zwave-js | `zwave-js-ui:11.5.2` | nomadcompute1 only (`meta.zwave_device`) | `zwave`, `ws.zwave` | none | `/nfs/nomad/zwave-js/store` | #32 |
 
 `magic-mirror-controller` (`mm-controller`) is also behind Traefik, but it runs
 on `bedmirror` itself. Ansible registers it in Consul
 ([magic-mirror.yml](../../provisioning/magic-mirror.yml)).
 
-**The repo's job files aren't what's running.** Check against
-`just nomad-report` before relying on them:
-
-* home-assistant runs `2025.10.3`; [the file](../../provisioning/files/nomad/home-assistant.hcl) says `2024.12.5`.
-* zwave-js runs `11.5.2`; [the file](../../provisioning/files/nomad/zwave-js.hcl) says `9.29.0`.
+home-assistant and zwave-js moved to Kubernetes in #32
+([Home Assistant](./home-assistant.md)). Their data is left in
+`/nfs/nomad/home-assistant` and `/nfs/nomad/zwave-js` as a pre-move copy, and
+their host volumes stay defined until #35 (see [Quirks](#quirks)).
 
 ## Storage
 
@@ -103,9 +100,9 @@ Only the nightly Proxmox backup of the VM covers them
   | Path | What | Read by |
   |------|------|---------|
   | `cloudflare` | DNS API token (ACME DNS-01) | traefik |
-  | `cloudflare/tunnels/home-assistant` | Tunnel token | home-assistant (cloudflared) |
-  | `home/location` | Elevation, latitude, longitude | home-assistant |
-  | `google/home-assistant` | Google Cloud project ID and service account JSON | home-assistant |
+  | `cloudflare/tunnels/home-assistant` | Tunnel token | Nothing. A SealedSecret in k8s since #32 |
+  | `home/location` | Elevation, latitude, longitude | Nothing. Set in the HA UI since #32 |
+  | `google/home-assistant` | Google Cloud project ID and service account JSON | Nothing. Google Assistant was dropped in #32 |
   | `google/calendar/personal` | Calendar ICS URL | Nothing. magic-mirror moved to k8s with a SealedSecret (#30) |
   | `todoist` | Access token, project ID | Nothing. The module was never deployed and was dropped in #30 |
   | `tailscale` | Auth key (30m advisory TTL) | Nothing. The Pis get Tailscale from the `artis3n.tailscale` role in [dns.yml](../../provisioning/dns.yml) (#33) |
@@ -137,31 +134,20 @@ one.
    (.64). If Consul is down, the record goes stale. If Traefik is stopped, the
    zone has no answers. If Traefik moves to the other node, the IP changes. #31
    replaces it.
-2. **zwave-js needs the USB stick on nomadcompute1.** The job only places on a
-   node with `meta.zwave_device`, set in
-   [host_vars](../../provisioning/host_vars/nomadcompute1.lan.qidux.com.yml) to
-   the stick's `/dev/serial/by-id/` path. The stick reaches the VM through
-   Proxmox USB passthrough to VM 109 ([hardware](./proxmox.md#hardware)). It
-   can't move to another node without moving the passthrough (#32).
-3. **Home Assistant needs a Vault token that expires.** The Nomad servers'
+2. **Traefik needs a Vault token that expires.** The Nomad servers'
    token is periodic with a 72h period. Nomad renews it while it can reach
    Vault. If Vault is unreachable or sealed for more than 72h, the token
    expires and can't be renewed. Running tasks keep going, but any job that
-   reads secrets (home-assistant, traefik) fails to start or
+   reads secrets (traefik) fails to start or
    restart. To fix it, follow
    [Renewing the Nomad token](../../vault/README.md#renewing-the-nomad-token).
-4. **Vault is sealed after every restart,** including a Proxmox host reboot.
+3. **Vault is sealed after every restart,** including a Proxmox host reboot.
    The owner unseals both vault1 and vault2 by hand with the key from their
    password manager. Until then, no job can read secrets, and the 72h clock in
-   3 is running.
-5. **Vault's data lives in Consul.** Losing the three Consul LXCs loses every
+   2 is running.
+4. **Vault's data lives in Consul.** Losing the three Consul LXCs loses every
    secret. They are covered only by the nightly Proxmox backup.
-6. **Home Assistant config is split three ways.** The YAML comes from
-   `github.com/cdriehuys/home-assistant` at a pinned ref (`2b1f4a7`, the job's
-   `artifact` block). Location and Google credentials come from Vault. State
-   is on NFS. Moving HA (#32) needs all three, and the Vault values have to
-   become SealedSecrets (#34).
-7. **Every Traefik certificate needs the Cloudflare token in Vault.** ACME
+5. **Every Traefik certificate needs the Cloudflare token in Vault.** ACME
    DNS-01 runs inside the traefik job. The certs persist on NFS, so this only
    matters when a renewal is due or the volume is lost.
 

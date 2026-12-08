@@ -34,8 +34,8 @@ this page is the one table to check before moving or dropping anything.
 | sealed-secrets | k8s | `kube-system` | Signing keys, in the k3s datastore on `k8s-server` | Proxmox nightly only | Key backup (#23) |
 | magic-mirror | k8s | `magic-mirror` | None. Config is in git, secrets are SealedSecrets. | Rebuilt from code | Moved from Nomad in #30 |
 | traefik | Nomad | `traefik` | ACME certs on NFS `/mnt/Primary/nomad/traefik-certs` | B2 | Replaced (#31) |
-| home-assistant | Nomad | `home-assistant` | State on NFS `/mnt/Primary/nomad/home-assistant`. Config in the `home-assistant` GitHub repo. Secrets in Vault. | State: B2. Config: GitHub. Secrets: see Vault. | Moving to k8s (#32) |
-| zwave-js | Nomad | `zwave-js` | NFS `/mnt/Primary/nomad/zwave-js` | B2 | Moving to k8s (#32) |
+| home-assistant | k8s | `home-assistant` | State: `local-path` on `k8s-agent-1`. `configuration.yaml` in git. Tunnel token: SealedSecret. | State: B2, from HA's automatic backups to NFS `/mnt/Primary/backups/home-assistant`; also Proxmox nightly. | Moved from Nomad in #32. State moves to new storage (#18) |
+| zwave-js | k8s | `home-assistant` | Store: `local-path` on `k8s-agent-1`, the stick's node. Network keys: SealedSecret. Network: on the stick. | Proxmox nightly. The keys are in git, sealed. | Moved from Nomad in #32. Store moves to new storage (#18) |
 | Two private apps | k8s | Not in this repo | Config: `local-path` on `k8s-agent-2` and `k8s-agent-3`. Other data: NFS under `/mnt/Primary/applications`. | Config: Proxmox nightly. NFS: B2. | Moved from Nomad in #36. Config moves to new storage (#18) |
 | Vault | LXC 110–111 | `vault1`, `vault2` | Stored in Consul | Through Consul | **Retiring** (#34, #35) |
 | Consul | LXC 102–104 | `consul1`–`consul3` | LXC disks, including all of Vault's data | Proxmox nightly | **Retiring** (#35) |

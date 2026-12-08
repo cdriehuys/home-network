@@ -24,7 +24,7 @@ code; this page links to them.
 | NIC | Onboard Intel (`enp0s31f6`) | Only bridge port of `vmbr0` |
 | GPU | Intel HD 530 (onboard) | Used by the host console |
 | GPU | NVIDIA GTX 980 Ti (`01:00`) | Passed through to the Plex VM |
-| USB | Silicon Labs CP210x (`10c4:ea60`), the Z-Wave stick | Passed through to `nomad-compute-1` |
+| USB | Silicon Labs CP210x (`10c4:ea60`), the Z-Wave stick | Resource mapping `zwave`, passed through to `k8s-agent-1` by Terraform ([how](./home-assistant.md#usb-passthrough)) |
 
 ## Requirements for a rebuild
 
@@ -39,7 +39,7 @@ The code assumes all of these. Changing one means changing the linked code.
 | 192.168.1.5–.8 free and outside the DHCP range (k3s VMs). .63 for the host. | [metal/main.tf](../../metal/main.tf) (`cidrhost`) |
 | CPU supports `x86-64-v2-AES` | vm.tf, Packer source |
 | Root SSH from the workstation, key in the SSH agent | [metal/main.tf](../../metal/main.tf) (provider `ssh` block) |
-| `terraform@pve` user, `Terraform` role and API token | [metal/README.md](../../metal/README.md#proxmox-authentication) |
+| `terraform@pve` user, `Terraform` role (including `Mapping.*` for the Z-Wave stick) and API token | [metal/README.md](../../metal/README.md#proxmox-authentication) |
 | A user and password Packer can log in with | [metal/packer/README.md](../../metal/packer/README.md#configuration) |
 | The build VM can reach the workstation on TCP 8100 (Packer's HTTP server serves the preseed) | Packer source, [packer README](../../metal/packer/README.md#packer-http-server-connection) |
 | Terraform Cloud org `cdriehuys-lan`, workspace tagged `homelab`. Its state holds the VM provisioning key. | [metal/main.tf](../../metal/main.tf) |
@@ -108,9 +108,9 @@ The `pve` volume group has 16 GB unallocated. Swap is an 8 GB LV.
 | 102–104 | consul1–3 | LXC | 1 | 512 MB | 8 GB | [Ansible](../../provisioning/consul.yml) | [Consul](./nomad.md). Retiring (#28) |
 | 105–107 | nomad1–3 | LXC | 1 | 512 MB | 8 GB | [Ansible](../../provisioning/nomad.yml) | [Nomad](./nomad.md). Retiring (#28) |
 | 108 | nomad-compute-2 | VM | 2 | 4 GB | 32 GB | Hand (2023) | [Nomad](./nomad.md) client. Retiring (#28). Also runs jobs not in this repo. |
-| 109 | nomad-compute-1 | VM | 2 | 4 GB | 32 GB | Hand (2023) | [Nomad](./nomad.md) client. Z-Wave stick passthrough. Retiring (#28, #32). Also runs jobs not in this repo. |
+| 109 | nomad-compute-1 | VM | 2 | 4 GB | 32 GB | Hand (2023) | [Nomad](./nomad.md) client. Retiring (#28). Also runs jobs not in this repo. The Z-Wave stick moved to 113 in #32. |
 | 110–111 | vault1–2 | LXC | 1 | 512 MB | 8 GB | [Ansible](../../provisioning/vault.yml) | [Vault](./nomad.md#vault). Retiring (#28) |
-| 113 | k8s-agent-1 | VM | 2 | 4 GB | 30 GB | Terraform | .6 |
+| 113 | k8s-agent-1 | VM | 2 | 4 GB | 30 GB | Terraform | .6. Z-Wave stick passthrough (`zwave_vm` in [metal/vars.tf](../../metal/vars.tf)). |
 | 114 | k8s-server | VM | 2 | 4 GB | 40 GB | Terraform | .5. Was 2 GB until 2026-12-07 ([why](./kubernetes.md#quirks)). |
 | 115 | k8s-agent-3 | VM | 2 | 4 GB | 30 GB | Terraform | .8 |
 | 116 | k8s-agent-2 | VM | 2 | 4 GB | 30 GB | Terraform | .7 |
