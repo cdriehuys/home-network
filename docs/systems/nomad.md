@@ -65,7 +65,6 @@ data is backed up is in the [service inventory](../inventory/services.md).
 | home-assistant | `home-assistant:2025.10.3` and `cloudflared:latest` | nomadcompute1 | `homeassistant`, host port 8123, plus a Cloudflare tunnel | `home/location`, `google/home-assistant`, `cloudflare/tunnels/home-assistant` | `/nfs/nomad/home-assistant` | #32 |
 | zwave-js | `zwave-js-ui:11.5.2` | nomadcompute1 only (`meta.zwave_device`) | `zwave`, `ws.zwave` | none | `/nfs/nomad/zwave-js/store` | #32 |
 | magic-mirror | `registry.proxy2…/magic-mirror:v2.23.0` (see [image](#magic-mirror-image)) | nomadcompute2 (any compute node) | `magic-mirror` | `home/location`, `google/calendar/personal` | `/nfs/nomad/magic-mirror/{config,css}` | #30 |
-| prometheus | `prom/prometheus:v2.54.1` | nomadcompute2 only (pinned by name) | `prometheus` | none | `/opt/prometheus` on nomadcompute2's local disk | Dropped (#41). **Not in this repo.** |
 | Two private jobs | Not in this repo | One per compute node, pinned by name | Under `proxy` | none | Local disk and NFS | #36 |
 
 `magic-mirror-controller` (`mm-controller`) is also behind Traefik, but it runs
@@ -187,7 +186,9 @@ one.
   are still defined on both compute nodes. Those apps run on Kubernetes now.
   So is `docker-registry` (`/nfs/nomad/docker-registry`), whose job was
   retired in #29. [nomad.yml](../../provisioning/nomad.yml) still lists it;
-  #35 removes the role.
+  #35 removes the role. `prometheus` (`/opt/prometheus`) is defined on both
+  nodes by hand, not in nomad.yml. Its job was purged in #41, and its 88 MB of
+  data is left on nomadcompute2's disk for #35 to delete.
 * **Traefik's dashboard is open** on port 8080 of nomadcompute1
   (`api.insecure: true`).
 * **`cloudflared:latest`** isn't pinned, so a restart can change its version.

@@ -41,7 +41,6 @@ this page is the one table to check before moving or dropping anything.
 | home-assistant | Nomad | `home-assistant` | State on NFS `/mnt/Primary/nomad/home-assistant`. Config in the `home-assistant` GitHub repo. Secrets in Vault. | State: B2. Config: GitHub. Secrets: see Vault. | Moving to k8s (#32) |
 | zwave-js | Nomad | `zwave-js` | NFS `/mnt/Primary/nomad/zwave-js` | B2 | Moving to k8s (#32) |
 | magic-mirror | Nomad | `magic-mirror` | NFS `/mnt/Primary/nomad/magic-mirror` | B2 | Moving to k8s (#30) |
-| prometheus (Nomad) | Nomad | `prometheus` | `/opt/prometheus` on `nomad-compute-2`'s disk | Proxmox nightly | **Dropping** (#41) |
 | Two private jobs | Nomad | Not in this repo | Local disk and NFS | Partly | Moving (#36) |
 | Vault | LXC 110–111 | `vault1`, `vault2` | Stored in Consul | Through Consul | **Retiring** (#34, #35) |
 | Consul | LXC 102–104 | `consul1`–`consul3` | LXC disks, including all of Vault's data | Proxmox nightly | **Retiring** (#35) |
@@ -54,7 +53,8 @@ this page is the one table to check before moving or dropping anything.
 
 Retired: the Nomad docker-registry job (#29). Its data,
 `/mnt/Primary/nomad/docker-registry`, is kept (and on B2) for rollback until
-#30 closes. Delete it after that.
+#30 closes. Delete it after that. The Nomad prometheus job (#41) is purged;
+its data is left in `/opt/prometheus` on `nomad-compute-2` until #35.
 
 Not deployed: `apps/flight-school` and `apps/postgres` are commented out in
 [apps/vars.tf](../../apps/vars.tf). Both are **being dropped** (#25).
