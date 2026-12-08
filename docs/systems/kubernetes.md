@@ -69,20 +69,20 @@ Argo CD's app version is v2.12.4.
 
 Defined in [apps/vars.tf](../../apps/vars.tf). Each becomes an Argo CD
 Application that tracks `HEAD` of this repo with auto-sync, prune and
-self-heal. #8 will
-list what each app holds and how it's backed up; this table is only where
-each one runs.
+self-heal. This table is only where each app runs. What each one holds and
+how it's backed up is in the [service inventory](../inventory/services.md).
 
 | App | Namespace | Volumes | Notes |
 |-----|-----------|---------|-------|
 | homepage | `homepage` | none | Helm chart wrapper. At `proxy2.lan.qidux.com`. |
-| sonarr, radarr, prowlarr | `media` | `local-path` config, NFS media and backups | |
+| sonarr, radarr | `media` | `local-path` config, NFS media and backups | |
+| prowlarr | `media` | `local-path` config, NFS backups | |
 | sabnzbd | `media` | `local-path` config, NFS media and backups | |
 | registry | `registry` | NFS | Static PV in [apps/registry/pv.yaml](../../apps/registry/pv.yaml) |
 | sealed-secrets | `kube-system` | none | See above |
 | grafana, prometheus, node-exporter | `monitoring` | `local-path` | Being dropped (#25) |
 | house-docs | `house-docs` | none | Being dropped (#25) |
-| flight-school, postgres | | | Commented out in vars.tf, not deployed |
+| flight-school, postgres | | | Commented out in vars.tf, not deployed. Being dropped (#25) |
 
 `apps/whoami` has manifests but no Application.
 

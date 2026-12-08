@@ -56,7 +56,8 @@ being retired.
 ## Jobs
 
 Live on 2026-12-08. All are `service` jobs with Docker, constrained to
-`meta.cluster=compute`. Every hostname is under `proxy.lan.qidux.com`.
+`meta.cluster=compute`. Every hostname is under `proxy.lan.qidux.com`. Which
+data is backed up is in the [service inventory](../inventory/services.md).
 
 | Job | Runs (live image) | Placed on | Hostname | Vault paths | Data | Retired by |
 |-----|-------------------|-----------|----------|-------------|------|------------|
