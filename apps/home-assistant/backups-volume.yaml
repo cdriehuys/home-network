@@ -1,0 +1,31 @@
+# Backup archives only, never the live SQLite database. TrueNAS syncs
+# /mnt/Primary/backups to B2. The directory must exist on the NAS.
+apiVersion: v1
+kind: PersistentVolume
+metadata:
+  name: nfs-home-assistant-backups
+
+spec:
+  accessModes:
+    - ReadWriteMany
+  storageClassName: nfs-shared
+  capacity:
+    storage: 1Gi
+  nfs:
+    server: freenas.lan.qidux.com
+    path: /mnt/Primary/backups/home-assistant
+---
+apiVersion: v1
+kind: PersistentVolumeClaim
+metadata:
+  name: home-assistant-backups
+  namespace: home-assistant
+
+spec:
+  accessModes:
+    - ReadWriteMany
+  storageClassName: nfs-shared
+  volumeName: nfs-home-assistant-backups
+  resources:
+    requests:
+      storage: 1Gi

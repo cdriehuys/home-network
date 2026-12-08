@@ -1,0 +1,15 @@
+---
+apiVersion: bitnami.com/v1alpha1
+kind: SealedSecret
+metadata:
+  creationTimestamp: null
+  name: cloudflared-token
+  namespace: home-assistant
+spec:
+  encryptedData:
+    TUNNEL_TOKEN: AgBbwu1Vm+UZ3W8//KB0VnQvMClYEiB6rnyouqtK0ded/aYO0Xewf3sE/wiP0SJvO6UYzWiDd1jcRLshTzpxDVuhu5QPX9wwgVK70JEGFOqUZGCLuhkdIggZeXudzsuKLHyDMwojqIP6vLFHgLxmONNs+CMotHIeztjc2KsBVBk4dVGDg4eUW2t7aWi6YGkh1FvTU7cz5xd4jfg3txNYlUczxYQBGEOgJXvhJOaVJbrm8RzIw86BJsqKo9UqEAAH8FlpD29tzwr6fkKMALeViPXo+Ke8O56MEnbv8uusLN8lJ0JpDGpAqLrkiTk2G4Kn0m1z7XyLrxmxWF/KYCar4At0IkbUTrzyt1qOgxLw/fEP6DshUJIeaQVT1Nm0OnWd4k6UIEMBNIoJeyGKI37+n/ISpJN+2G/tS9RWlMGR6C/jCY6gGae9DaW7nrPtPguiVLhPpAZpC79PxFS+LM/YusT4Srtaw9FNr6k0xc8E32C5/QZEgAUjhkjfn7ULzg4zvXCk4HosKVwi1M5veew4pZ7zT/jRqz9HY4uoNy27nSV7EiZATDukkzMIns0MYwrA2XzhOmZzrgn+MwgO8uUFEIiZKxtIkik7jJ+mJf67CNltr98LwIF6UdaCsZ4l3ghg50kDYlra/LrhgYHGgZCxQVeR3KV1t4e8orohGBe1ndI49p8UCpD4byhtVIddmk0/FKRA7Jl4V4b23Wd7PjqbUVAbE//pL1naPkeka4u84pvsUX4ktSRL1Re7br7HHUDvS3fFtvTijy/OQCnttErzt0iZKo3vp52jwSFr8i7VWmF5r98lymZvSqljC6SW7Z8/sRtV/3MIhpSsnrsqfWJrud3q3n5Ej6rpSuD/H19uoV1WuXO2tCnonI7okdj/0t2TiYJgvHBd4lat7rHaSfayDCbzIjsn4ImG4E+p8UXgYUAR+xhI4IJbXuoc
+  template:
+    metadata:
+      creationTimestamp: null
+      name: cloudflared-token
+      namespace: home-assistant

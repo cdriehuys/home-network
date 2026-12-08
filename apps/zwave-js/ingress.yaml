@@ -1,0 +1,24 @@
+# The UI only. The websocket stays in-cluster.
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: zwave-js
+  namespace: home-assistant
+
+spec:
+  rules:
+    - host: &host zwave.proxy2.lan.qidux.com
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: zwave-js
+                port:
+                  name: http
+
+  tls:
+    - hosts:
+        - *host
+      secretName: lan-wildcard-tls

@@ -17,6 +17,10 @@ variable "apps" {
   description = "Applications to deploy"
 
   default = {
+    "home-assistant" = {
+      namespace = "home-assistant"
+      path      = "apps/home-assistant"
+    }
     "homepage" = {
       namespace = "homepage"
       path      = "apps/homepage"
@@ -44,6 +48,10 @@ variable "apps" {
     "sonarr" = {
       namespace = "media"
       path      = "apps/sonarr"
+    }
+    "zwave-js" = {
+      namespace = "home-assistant"
+      path      = "apps/zwave-js"
     }
   }
 }

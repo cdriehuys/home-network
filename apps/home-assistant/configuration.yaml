@@ -1,0 +1,37 @@
+# Only what the UI can't configure lives here (ADR 0005). Location, units,
+# time zone and the internal/external URLs are set in Settings -> System.
+# Check before pushing: `just ha-check-config`. A push to main deploys.
+
+# Loads default set of integrations. Do not remove.
+default_config:
+
+http:
+  use_x_forwarded_for: true
+  trusted_proxies:
+    # Traefik reaches HA from its pod IP. Cilium's cluster-pool CIDR.
+    - 10.0.0.0/8
+    # The cloudflared sidecar shares the pod.
+    - 127.0.0.1
+    - "::1"
+
+# Written by the UI editors. The files are on the config volume.
+automation: !include automations.yaml
+script: !include scripts.yaml
+scene: !include scenes.yaml
+
+# The bedroom mirror's controller runs on the mirror itself (bedmirror). Its
+# hostname is served by Traefik on Nomad until #31 replaces it.
+switch:
+  - name: Bedroom Mirror Display
+    unique_id: bedroom_mirror_display
+    platform: rest
+    resource: https://mm-controller.proxy.lan.qidux.com/display-state
+    method: put
+    body_on: '{"on": true}'
+    body_off: '{"on": false}'
+    is_on_template: "{{ value_json.on }}"
+
+rest_command:
+  magic_mirror_refresh:
+    url: https://mm-controller.proxy.lan.qidux.com/refresh
+    method: post

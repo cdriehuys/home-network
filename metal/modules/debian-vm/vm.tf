@@ -82,4 +82,12 @@ resource "proxmox_virtual_environment_vm" "this" {
   network_device {
     bridge = "vmbr0"
   }
+
+  dynamic "usb" {
+    for_each = var.usb_mappings
+
+    content {
+      mapping = usb.value
+    }
+  }
 }

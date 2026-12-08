@@ -1,0 +1,97 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: home-assistant
+  namespace: home-assistant
+  labels:
+    app: home-assistant
+
+spec:
+  # 0 until the cutover copies the data in (docs/systems/home-assistant.md).
+  replicas: 0
+  # SQLite on a ReadWriteOnce volume: never run two at once.
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: home-assistant
+
+  template:
+    metadata:
+      labels:
+        app: home-assistant
+
+    spec:
+      containers:
+        - name: home-assistant
+          image: ghcr.io/home-assistant/home-assistant:2025.10.3@sha256:22376034bddcb952cfd3f3b4101b932b5a561f050acccd16ef879e88c7ff8233
+          ports:
+            - containerPort: 8123
+              name: http
+
+          env:
+            - name: TZ
+              value: America/New_York
+
+          volumeMounts:
+            - name: config
+              mountPath: /config
+            - name: configuration
+              mountPath: /config/configuration.yaml
+              subPath: configuration.yaml
+              readOnly: true
+            # HA's automatic backups. On the NAS, so they reach B2.
+            - name: backups
+              mountPath: /config/backups
+
+          resources:
+            requests:
+              memory: 512Mi
+            limits:
+              memory: 1536Mi
+
+          startupProbe:
+            httpGet:
+              path: /
+              port: http
+            periodSeconds: 10
+            failureThreshold: 30
+
+          readinessProbe:
+            httpGet:
+              path: /
+              port: http
+            periodSeconds: 10
+
+          livenessProbe:
+            httpGet:
+              path: /
+              port: http
+            periodSeconds: 30
+            failureThreshold: 4
+
+        # In the same pod, so the tunnel's origin (http://localhost:8123, set
+        # in the Cloudflare dashboard) is unchanged from Nomad.
+        - name: cloudflared
+          image: cloudflare/cloudflared:2026.12.0@sha256:cfe98613e211b393c5dd7dfd7adc4d302a16d87d7601b5f193edf343cc1e0254
+          args: ["tunnel", "--no-autoupdate", "run"]
+          envFrom:
+            - secretRef:
+                # TUNNEL_TOKEN
+                name: cloudflared-token
+          resources:
+            requests:
+              memory: 32Mi
+            limits:
+              memory: 128Mi
+
+      volumes:
+        - name: config
+          persistentVolumeClaim:
+            claimName: home-assistant-config
+        - name: configuration
+          configMap:
+            name: home-assistant-config
+        - name: backups
+          persistentVolumeClaim:
+            claimName: home-assistant-backups

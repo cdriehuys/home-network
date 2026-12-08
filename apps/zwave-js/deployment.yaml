@@ -1,0 +1,89 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: zwave-js
+  namespace: home-assistant
+  labels:
+    app: zwave-js
+
+spec:
+  # 0 until the cutover copies the store in (docs/systems/home-assistant.md).
+  replicas: 0
+  # Only one process can hold the serial port.
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: zwave-js
+
+  template:
+    metadata:
+      labels:
+        app: zwave-js
+
+    spec:
+      # The cluster's only deliberate node pin. The label goes on the node that
+      # Proxmox passes the stick through to: zwave_node in platform/ and
+      # zwave_vm in metal/.
+      nodeSelector:
+        home-network/zwave-stick: "true"
+
+      containers:
+        - name: zwave-js
+          image: zwavejs/zwave-js-ui:11.5.2@sha256:0fc5d18604b43eb75227e16ce108f7297b905d6095113890318c3fcd37b0284a
+          ports:
+            - containerPort: 8091
+              name: http
+            - containerPort: 3000
+              name: ws
+
+          env:
+            - name: TZ
+              value: America/New_York
+
+          # The network security keys (KEY_S0_Legacy, KEY_S2_*, KEY_LR_S2_*).
+          # They override the store, so losing the store doesn't lose the
+          # network.
+          envFrom:
+            - secretRef:
+                name: zwave-js-keys
+
+          # Opening a host device needs it: the container runtime's device
+          # cgroup blocks a plain hostPath device.
+          securityContext:
+            privileged: true
+
+          volumeMounts:
+            - name: store
+              mountPath: /usr/src/app/store
+            - name: zwave-stick
+              # settings.json has zwave.port = /dev/zwave.
+              mountPath: /dev/zwave
+
+          resources:
+            requests:
+              memory: 128Mi
+            limits:
+              memory: 512Mi
+
+          readinessProbe:
+            tcpSocket:
+              port: ws
+            periodSeconds: 10
+
+          livenessProbe:
+            tcpSocket:
+              port: http
+            initialDelaySeconds: 30
+            periodSeconds: 30
+
+      volumes:
+        - name: store
+          persistentVolumeClaim:
+            claimName: zwave-js-store
+        - name: zwave-stick
+          hostPath:
+            # The by-id name comes from the stick's serial number, so it's the
+            # same on whichever VM gets the passthrough.
+            path: /dev/serial/by-id/usb-Silicon_Labs_CP2102N_USB_to_UART_Bridge_Controller_04fbb2a60487ec1190c1e53719c2d21c-if00-port0
+            type: CharDevice

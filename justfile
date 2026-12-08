@@ -139,6 +139,27 @@ apps:
     terraform init
     terraform apply
 
+# Check Home Assistant's configuration.yaml with the deployed HA version
+[group('apps')]
+ha-check-config:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    export KUBECONFIG=platform/.kubeconfig
+    image="$(grep -m1 -o 'ghcr.io/home-assistant/home-assistant:[^[:space:]]*' apps/home-assistant/deployment.yaml)"
+    # A throwaway pod, so it runs wherever kubectl works. The first run pulls
+    # the image (about 1.5 GB). The exit code is 0 even for a bad config, so
+    # check the output instead.
+    out="$(kubectl run "ha-check-config-$(date +%s)" --rm -i --quiet --restart=Never \
+        --pod-running-timeout=10m --image="${image}" --command -- sh -c '
+            mkdir -p /tmp/c && cat > /tmp/c/configuration.yaml &&
+            cd /tmp/c && touch automations.yaml scripts.yaml scenes.yaml &&
+            python -m homeassistant --script check_config -c /tmp/c' \
+        < apps/home-assistant/configuration.yaml)"
+    echo "${out}"
+    if grep -qE 'Incorrect config|Failed config' <<< "${out}"; then
+        exit 1
+    fi
+
 # Collect Kubernetes cluster facts into a report file (read-only)
 [group('k8s')]
 k8s-report out='k8s-report.txt':

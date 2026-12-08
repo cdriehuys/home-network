@@ -41,3 +41,9 @@ variable "ipv4_address" {
     description = "Static IP address to assign"
     default = ""
 }
+
+variable "usb_mappings" {
+    type = list(string)
+    description = "Names of Proxmox USB resource mappings to pass through."
+    default = []
+}
