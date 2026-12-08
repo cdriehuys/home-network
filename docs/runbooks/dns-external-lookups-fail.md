@@ -1,6 +1,6 @@
 # DNS: external lookups fail
 
-**Symptom:** services that reach the internet fail, on Nomad, Kubernetes or
+**Symptom:** services that reach the internet fail, on Kubernetes or
 anywhere else. Lookups of outside names (`github.com`, image registries) fail
 or work only sometimes, but `*.lan.qidux.com` names still resolve.
 **Hosts:** the DNS Pis `ns1` (192.168.1.2) and `ns2` (192.168.1.3), running

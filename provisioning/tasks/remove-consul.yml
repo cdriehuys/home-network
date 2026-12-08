@@ -1,0 +1,45 @@
+---
+# One-time cleanup: Nomad, Consul and Vault were decommissioned in #35. Removes
+# the Consul agent and consul-template that the old roles installed. Safe to
+# run again. Delete this file once no host has them.
+- name: Stop and disable Consul
+  become: true
+  ansible.builtin.systemd:
+    enabled: false
+    name: consul
+    state: stopped
+  failed_when: false
+
+- name: Find Consul install archives
+  ansible.builtin.find:
+    paths: /opt
+    patterns:
+      - "consul_*.zip"
+      - "consul-template_*.zip"
+  register: consul_archives
+
+- name: Remove Consul and consul-template files
+  become: true
+  ansible.builtin.file:
+    path: "{{ item }}"
+    state: absent
+  loop: "{{ ['/etc/systemd/system/consul.service', '/opt/consul', '/etc/consul.d', '/opt/consul-template', '/etc/consul-template.d'] + (consul_archives.files | map(attribute='path') | list) }}"
+  register: consul_files_removed
+
+- name: Reload systemd
+  become: true
+  ansible.builtin.systemd:
+    daemon_reload: true
+  when: consul_files_removed.changed
+
+- name: Remove the consul user
+  become: true
+  ansible.builtin.user:
+    name: consul
+    state: absent
+
+- name: Remove the consul group
+  become: true
+  ansible.builtin.group:
+    name: consul
+    state: absent

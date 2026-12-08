@@ -32,10 +32,10 @@ The code assumes all of these. Changing one means changing the linked code.
 
 | Requirement | Assumed by |
 |-------------|------------|
-| Node name `pve`, DNS name `pve.lan.qidux.com`, API on port 8006 | [metal/main.tf](../../metal/main.tf), [debian-vm/vm.tf](../../metal/modules/debian-vm/vm.tf), Packer [variables](../../metal/packer/debian-12-bookworm.variables.pkr.hcl), [provisioning/vault.yml](../../provisioning/vault.yml) |
+| Node name `pve`, DNS name `pve.lan.qidux.com`, API on port 8006 | [metal/main.tf](../../metal/main.tf), [debian-vm/vm.tf](../../metal/modules/debian-vm/vm.tf), Packer [variables](../../metal/packer/debian-12-bookworm.variables.pkr.hcl) |
 | A TLS certificate that clients trust. Packer and Terraform verify it. | Packer [source](../../metal/packer/debian-12-bookworm.source.pkr.hcl) (`insecure_skip_tls_verify = false`) |
-| Storage IDs `local` (ISOs, CT templates) and `local-lvm` (guest disks). The installer creates both on an ext4/LVM install. A ZFS install names it `local-zfs` instead. | Packer source, [lxc.yml](../../provisioning/roles/proxmox-instance/tasks/lxc.yml) |
-| Bridge `vmbr0` on 192.168.1.0/24, gateway 192.168.1.1 | vm.tf, Packer source, lxc.yml |
+| Storage IDs `local` (ISOs, CT templates) and `local-lvm` (guest disks). The installer creates both on an ext4/LVM install. A ZFS install names it `local-zfs` instead. | Packer source |
+| Bridge `vmbr0` on 192.168.1.0/24, gateway 192.168.1.1 | vm.tf, Packer source |
 | 192.168.1.5–.8 free and outside the DHCP range (k3s VMs). .63 for the host. | [metal/main.tf](../../metal/main.tf) (`cidrhost`) |
 | CPU supports `x86-64-v2-AES` | vm.tf, Packer source |
 | Root SSH from the workstation, key in the SSH agent | [metal/main.tf](../../metal/main.tf) (provider `ssh` block) |
@@ -44,13 +44,11 @@ The code assumes all of these. Changing one means changing the linked code.
 | The build VM can reach the workstation on TCP 8100 (Packer's HTTP server serves the preseed) | Packer source, [packer README](../../metal/packer/README.md#packer-http-server-connection) |
 | Terraform Cloud org `cdriehuys-lan`, workspace tagged `homelab`. Its state holds the VM provisioning key. | [metal/main.tf](../../metal/main.tf) |
 | At least one template tagged `debian_12;template` before `terraform apply` | vm.tf (fails with an index error otherwise, #24) |
-| CT template `local:vztmpl/debian-11-with-ssh_11.6-1_amd64.tar.zst`, made by hand | [provisioning/vault.yml](../../provisioning/vault.yml) and the other LXC playbooks |
-| `ansible@pve` user with a password in Ansible Vault (`proxmox_user`, `proxmox_password`) | [proxmox-instance role](../../provisioning/roles/proxmox-instance/tasks/main.yml) |
 
 ## Bootstrap from bare metal
 
-The order to rebuild the host after a disk failure. Steps 1–9 are manual;
-step 10 is where the code takes over.
+The order to rebuild the host after a disk failure. Steps 1–8 are manual;
+step 9 is where the code takes over.
 
 1. **BIOS:** enable VT-x and VT-d. TODO: record any other settings (boot
    order, power-on after power loss, CSM vs UEFI).
@@ -79,14 +77,8 @@ step 10 is where the code takes over.
 8. **API users:**
    * `terraform@pve` and its token: [metal/README.md](../../metal/README.md#proxmox-authentication)
      (#2 will automate this). The token goes in `metal/local.auto.tfvars`.
-   * `ansible@pve` with a password that matches Ansible Vault. TODO: record its
-     role. It has no ACL today (see [Quirks](#quirks)).
    * Packer credentials go in `metal/packer/local.auto.pkrvars.hcl`.
-9. **CT template:** upload `debian-11-with-ssh_11.6-1_amd64.tar.zst` to
-   `local`. TODO: record how it was made (probably `debian-11-standard` with
-   `openssh-server` and root login allowed). Only the Nomad/Consul/Vault LXCs
-   use it, and they are being retired (#28).
-10. **Hand off to code:** `just create-vm-template`, then follow the
+9. **Hand off to code:** `just create-vm-template`, then follow the
     [Kubernetes bootstrap](./kubernetes.md#bootstrap-from-zero).
 
 ## Storage
@@ -105,30 +97,32 @@ The `pve` volume group has 16 GB unallocated. Swap is an 8 GB LV.
 |----|------|------|------|-----|------|---------|-------|
 | 100, 112 | `debian-12.7.0-…-2025-10-28T…` | VM template | 2 | 2 GB | 10 GB | Packer | Terraform clones the newest by name (112). 100 is stale. |
 | 101 | Plex | VM | 4 | 4 GB | 32 GB | Hand (2023, Debian 11 ISO) | GTX 980 Ti passthrough. Ansible adoption is #1. |
-| 102–104 | consul1–3 | LXC | 1 | 512 MB | 8 GB | [Ansible](../../provisioning/consul.yml) | [Consul](./nomad.md). Retiring (#28) |
-| 105–107 | nomad1–3 | LXC | 1 | 512 MB | 8 GB | [Ansible](../../provisioning/nomad.yml) | [Nomad](./nomad.md). Retiring (#28) |
-| 108 | nomad-compute-2 | VM | 2 | 4 GB | 32 GB | Hand (2023) | [Nomad](./nomad.md) client. Retiring (#28). Also runs jobs not in this repo. |
-| 109 | nomad-compute-1 | VM | 2 | 4 GB | 32 GB | Hand (2023) | [Nomad](./nomad.md) client. Retiring (#28). Also runs jobs not in this repo. The Z-Wave stick moved to 113 in #32. |
-| 110–111 | vault1–2 | LXC | 1 | 512 MB | 8 GB | [Ansible](../../provisioning/vault.yml) | [Vault](./nomad.md#vault). Retiring (#28) |
 | 113 | k8s-agent-1 | VM | 2 | 4 GB | 30 GB | Terraform | .6. Z-Wave stick passthrough (`zwave_vm` in [metal/vars.tf](../../metal/vars.tf)). |
 | 114 | k8s-server | VM | 2 | 4 GB | 40 GB | Terraform | .5. Was 2 GB until 2026-12-07 ([why](./kubernetes.md#quirks)). |
 | 115 | k8s-agent-3 | VM | 2 | 4 GB | 30 GB | Terraform | .8 |
 | 116 | k8s-agent-2 | VM | 2 | 4 GB | 30 GB | Terraform | .7 |
 
-All guests start on boot. The LXCs are unprivileged with nesting on.
+All guests start on boot. IDs 102–111 were the Nomad, Consul and Vault
+guests (eight LXCs and the two `nomad-compute` VMs), destroyed in #35. Their
+last backups, from 2026-12-08, stay on `nas`: the backup job doesn't prune
+guests that no longer exist.
 
 ### Capacity
 
 | | vCPU | RAM | Disk (provisioned) |
 |---|---|---|---|
 | Host | 8 threads | 32 GB | 338 GB thin pool |
-| Allocated now | 24 | 32 GB (+4 GB LXC swap) | 310 GB |
+| Allocated now (2026-12-08) | 12 | 20 GB | 182 GB, 37% of the pool used |
 | One more k3s cluster (#19) | +8 | +16 GB | +130 GB |
 
 **RAM is the limit.** On 2026-12-07 the host was using 5 GB of swap, so it
-can't hold a second cluster as well. Nomad is retired first (#28), which frees
-12 GB (the nomad-compute VMs plus the LXCs), and the green cluster is built
-after that ([ADR 0004](../decisions/0004-retire-nomad-before-green-cluster.md)).
+couldn't hold a second cluster as well. Retiring Nomad (#28, #35) freed 12 GB
+(the two nomad-compute VMs and eight LXCs), which makes room for the green
+cluster ([ADR 0004](../decisions/0004-retire-nomad-before-green-cluster.md)).
+Right after, the host had 11 GB available and 2.3 GB of swap still in use.
+With the green cluster added, 36 GB is allocated on a 32 GB host (Plex
+included). Both clusters can run side by side only briefly, until the cutover
+deletes the old one (#27).
 If more room is needed later, the board has 4 DDR4 slots. vCPU overcommit is
 fine at this load.
 
@@ -169,8 +163,6 @@ Run it with `just create-vm-template`, then `just metal`.
   (#24).
 * **Packer from the devcontainer:** the build VM must reach port 8100 on the
   machine running Packer. Inside a container this needs a published port.
-* **`ansible@pve` has no ACL** and isn't in the `admin` group, so the LXC
-  playbooks probably fail on permissions. Untested.
 * **`pcie_acs_override` and `allow_unsafe_interrupts`** in the kernel command
   line weaken isolation between PCI devices. They're there for the GPU
   passthrough.

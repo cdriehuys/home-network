@@ -1,15 +1,18 @@
 # Provisioning
 
-This directory contains the Ansible playbooks used to provision anything and
-everything.
+This directory contains the Ansible playbooks for the Raspberry Pis. The
+Kubernetes VMs are provisioned from [`metal/`](../metal/).
 
 ## Overview
 
-* __DNS:__ A set of Raspberry Pi boards running `unbound`
-* __Service Discovery:__ Consul
-* __Secret Management:__ Vault
-* __Task Scheduling:__ Nomad
-* __Virtualization:__ Proxmox
+* __DNS:__ Two Raspberry Pis (`ns1`, `ns2`) running `unbound` and Tailscale
+  ([dns.yml](./dns.yml))
+* __Magic Mirror:__ the `bedmirror` kiosk and its controller
+  ([magic-mirror.yml](./magic-mirror.yml))
+
+Nomad, Consul and Vault were decommissioned in #35.
+[tasks/remove-consul.yml](./tasks/remove-consul.yml) removes what they left on
+the Pis.
 
 ## Run It
 
@@ -27,18 +30,13 @@ ansible-playbook -i inventory.yml
 ansible-playbook -i inventory.yml dns.yml
 
 # Run multiple playbooks
-ansible-playbook -i inventory.yml dns.yml consul.yml
+ansible-playbook -i inventory.yml dns.yml magic-mirror.yml
 ```
 
 ## Prerequisites
 
 The requirements that have to be met by each piece of hardware on the network
 before they can be provisioned.
-
-### Proxmox VMs and Containers
-
-Ansible expects to be able to SSH into these VMs and LXC instances as `root` to
-set up its own provisioning user.
 
 ### Raspberry Pis
 
@@ -63,8 +61,3 @@ The VS Code dev container connects to the SSH agent on the host to forward your
 keys. On Windows, this will be the WSL backend that Docker is run through rather
 than the SSH agent on the base Windows install. If you're seeing "Permission
 denied: public key", make sure that the SSH agent is running in WSL.
-
-## Nomad Unable to Refresh Vault Token
-
-See [Renewing the Nomad Token](../vault/README.md#renewing-the-nomad-token).
-Why it happens is on the [systems page](../docs/systems/nomad.md#hidden-dependencies).

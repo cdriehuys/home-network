@@ -5,8 +5,8 @@ empty Proxmox host. Commands live in the [`justfile`](../../justfile) and the
 READMEs next to the code; this page links to them.
 
 * **What:** k3s on four VMs on the [Proxmox host](./proxmox.md). It runs the
-  apps in [`apps/`](../../apps/) through Argo CD. Nothing runs on Nomad since
-  #31; Nomad itself is retired in #28.
+  apps in [`apps/`](../../apps/) through Argo CD. It is the only platform:
+  Nomad was decommissioned in #35.
 * **API:** `https://192.168.1.5:6443` (the server VM). Kubeconfig:
   `platform/.kubeconfig`, see [Kubeconfig](#kubeconfig).
 * **Ingress:** `*.proxy2.lan.qidux.com`, TLS from one wildcard certificate.
@@ -163,7 +163,7 @@ and read a file, then read it again after moving from `k8s-agent-3` to
 The order to build the cluster on an empty Proxmox host. Steps in **bold**
 are manual. Epic #19 removes them; each one links its issue.
 
-1. **Proxmox ready:** steps 1–9 of the
+1. **Proxmox ready:** steps 1–8 of the
    [Proxmox bootstrap](./proxmox.md#bootstrap-from-bare-metal).
 2. **Workstation:**
    * `ansible-galaxy install -r requirements.yml`

@@ -50,10 +50,10 @@ greatly cut down the provisioning time. Instead of always running the Ansible
 tasks to provision from scratch, those tasks are mainly handled during template
 creation, and the typical provisioning process is much shorter.
 
-### Nomad Cluster (2023-present)
+### Nomad Cluster (2023-2026)
 
-Every workload has moved from Nomad to Kubernetes. The Nomad, Consul and Vault
-servers still run until they are decommissioned (#28).
+Every workload moved from Nomad to Kubernetes, and the Nomad, Consul and Vault
+servers were decommissioned in December 2026 (#28).
 
 __Components:__
 * One Proxmox node

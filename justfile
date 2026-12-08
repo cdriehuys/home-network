@@ -166,12 +166,6 @@ k8s-report out='k8s-report.txt':
     KUBECONFIG=platform/.kubeconfig sh scripts/k8s-cluster-report.sh > {{ out }}
     @echo "Wrote {{ out }}. It has internal IPs and names: don't commit it."
 
-# Collect Nomad, Consul and Vault facts into a report file (read-only)
-[group('nomad')]
-nomad-report out='nomad-report.txt':
-    sh scripts/nomad-report.sh > {{ out }}
-    @echo "Wrote {{ out }}. It has internal IPs: don't commit it."
-
 # Collect Proxmox host facts into a report file (read-only)
 [group('metal')]
 pve-report out='pve-report.txt':

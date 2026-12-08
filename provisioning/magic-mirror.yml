@@ -7,19 +7,10 @@
     - role: key-sync
       vars:
         key_sync_url: "{{ authorized_keys_url }}"
-    - role: consul
-      consul_mode: agent
     - role: magic-mirror-kiosk
       vars:
         magic_mirror_kiosk_url: https://magic-mirror.proxy2.lan.qidux.com
 
   tasks:
-    # Home Assistant calls the controller directly now (#31), so Traefik no
-    # longer needs to find it in Consul. The Consul agent goes in #35.
-    - name: Remove the controller's Consul service registration
-      become: true
-      ansible.builtin.file:
-        path: /etc/consul.d/svc-magic-mirror-controller.hcl
-        state: absent
-      notify:
-        - Reload Consul
+    - name: Remove Consul (#35)
+      ansible.builtin.import_tasks: tasks/remove-consul.yml

@@ -45,8 +45,7 @@ Live on 2026-12-08:
 | `/mnt/Primary/applications` | k8s nodes | `root:wheel` | 192.168.1.5–.8 | 755, owned by root, no ACL | The private apps' data. `registry/` is left from the registry dropped in #25. |
 | `/mnt/Primary/backups` | k8s nodes | none (root squashed) | any | 777 with ACL | `media-downloaders/`, the *arr apps' scheduled backups |
 | `/mnt/Primary/backups/proxmox` | Proxmox host | none (root squashed) | any | 777 with ACL. Files are written as uid 65534. | [Proxmox backups](./proxmox.md#backups) |
-| `/mnt/Primary/Media` | k8s nodes; Nomad compute nodes until #35 | `root` | any | 777 with ACL | Media for sonarr, radarr and sabnzbd |
-| `/mnt/Primary/nomad` | Nomad compute nodes | `root` | any | 777 with ACL | Nomad host volumes ([Nomad storage](./nomad.md#storage)). Removed with Nomad (#35). |
+| `/mnt/Primary/Media` | k8s nodes | `root` | any | 777 with ACL | Media for sonarr, radarr and sabnzbd |
 
 All are read-write, Mapall empty, and enabled.
 
@@ -58,8 +57,8 @@ the registry, which ran as root: without it, pushes failed with
 gone (#25); check what the private apps need before removing it. Give Maproot
 `root` only to the hosts that need it: it gives them root on the dataset.
 
-**Open to the whole LAN:** `Media` and `nomad` have Maproot `root` and no host
-limit, so any machine on the LAN can mount them with root on the data. The
+**Open to the whole LAN:** `Media` has Maproot `root` and no host limit, so
+any machine on the LAN can mount it with root on the data. The
 `backups` shares have no host limit either. TODO: limit each to the clients
 in the table.
 
