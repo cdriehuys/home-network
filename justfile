@@ -144,6 +144,12 @@ apps:
 forward-db port='5432':
     kubectl -n postgres port-forward service/postgres {{ port }}:5432
 
+# Collect Kubernetes cluster facts into a report file (read-only)
+[group('k8s')]
+k8s-report out='k8s-report.txt':
+    KUBECONFIG=platform/.kubeconfig sh scripts/k8s-cluster-report.sh > {{ out }}
+    @echo "Wrote {{ out }}. It has internal IPs and names: don't commit it."
+
 # Collect Proxmox host facts into a report file (read-only)
 [group('metal')]
 pve-report out='pve-report.txt':
