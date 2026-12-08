@@ -89,24 +89,26 @@ Only the nightly Proxmox backup of the VM covers them
 * **Seal:** Shamir, one key share (`t=1, n=1`). The key is in the owner's
   password manager.
 * **Secrets:** a KV v1 mount, `secrets/`, filled interactively by
-  [provision-vault.py](../../vault/provision-vault.py). It holds both tokens
-  and Home Assistant config:
+  [provision-vault.py](../../vault/provision-vault.py). Nothing reads any of
+  it since #34. Every secret still in use has a copy outside Vault:
 
   | Path | What | Read by |
   |------|------|---------|
-  | `cloudflare` | DNS API token (ACME DNS-01) | Nothing. Traefik was retired in #31; cert-manager in k8s has its own copy |
-  | `cloudflare/tunnels/home-assistant` | Tunnel token | Nothing. A SealedSecret in k8s since #32 |
+  | `cloudflare` | DNS API token (ACME DNS-01) | Nothing. Traefik was retired in #31. cert-manager's copy, `cert-manager/cloudflare-api-token-secret`, comes from the `cloudflare_api_token` Terraform variable and matches |
+  | `cloudflare/tunnels/home-assistant` | Tunnel token | Nothing. Same value as the SealedSecret `home-assistant/cloudflared-token` (#32) |
   | `home/location` | Elevation, latitude, longitude | Nothing. Set in the HA UI since #32 |
   | `google/home-assistant` | Google Cloud project ID and service account JSON | Nothing. Google Assistant was dropped in #32 |
-  | `google/calendar/personal` | Calendar ICS URL | Nothing. magic-mirror moved to k8s with a SealedSecret (#30) |
+  | `google/calendar/personal` | Calendar ICS URL | Nothing. Same value as `SECRET_CALENDAR_URL` in the SealedSecret `magic-mirror/magic-mirror-env` (#30) |
   | `todoist` | Access token, project ID | Nothing. The module was never deployed and was dropped in #30 |
-  | `tailscale` | Auth key (30m advisory TTL) | Nothing. The Pis get Tailscale from the `artis3n.tailscale` role in [dns.yml](../../provisioning/dns.yml) (#33) |
+  | `tailscale` | Auth key (30m advisory TTL) | Nothing. Stale: the Pis use a different key, `tailscale_authkey` in the Ansible vault, through the `artis3n.tailscale` role in [dns.yml](../../provisioning/dns.yml) (#33) |
   | `personal` | Email address | Nothing found in this repo |
 
-  Checked against the live key list on 2026-12-08. Vault also has **one key
-  that isn't in provision-vault.py,** and no job reads it: a Cloudflare tunnel
-  token for a service outside this repo. #34 decides whether it's still needed.
-  `secrets/` is the only secrets mount.
+  Checked against the live key list on 2026-12-08, by comparing hashes, not
+  values. Vault also has **one key that isn't in provision-vault.py:** a
+  Cloudflare tunnel token for a service outside this repo. Nothing in k8s or
+  Nomad uses it. If that service is still needed, the token can be fetched
+  again from the Cloudflare dashboard. `secrets/` is the only secrets mount.
+  The only tokens are root and the Nomad servers' token.
 * **Policies:** `nomad-server` (from [vault/policies](../../vault/policies/)),
   `default`, `root`, and `home-assistant-read`. That last one isn't in this
   repo, and no job asks for it (tasks set no `vault` block), so it looks
@@ -125,8 +127,8 @@ tokens and the Cloudflare token. What's left:
 
 1. **Vault is sealed after every restart,** including a Proxmox host reboot.
    The owner unseals both vault1 and vault2 by hand with the key from their
-   password manager. No job reads secrets any more, so a sealed Vault breaks
-   nothing until #34 moves them.
+   password manager. Nothing reads secrets any more (#34), so a sealed Vault
+   breaks nothing.
 2. **Vault's data lives in Consul.** Losing the three Consul LXCs loses every
    secret. They are covered only by the nightly Proxmox backup.
 3. **The devcontainer and unbound still resolve `*.service.consul`.** The Pis
