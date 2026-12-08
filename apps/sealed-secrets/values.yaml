@@ -1,3 +1,7 @@
 # The controller is named `sealed-secrets`, not the chart's documented
 # `sealed-secrets-controller`, so kubeseal needs `--controller-name sealed-secrets`.
-sealed-secrets: {}
+sealed-secrets:
+  # Don't make a new sealing key every 30 days. The keys are backed up once, by
+  # hand, so a new key would not be in the backup. See
+  # docs/systems/kubernetes.md#sealing-keys.
+  keyrenewperiod: "0"

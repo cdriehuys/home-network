@@ -58,7 +58,7 @@ there is no HA: one control-plane node, one disk.
 | Argo CD | chart `argo-cd` 7.6.9 | [platform/main.tf](../../platform/main.tf) | Namespace `argocd`. Server runs `--insecure`; TLS ends at the ingress. Local account `provisioner` (API key + login, `role:admin`) is what `apps/` uses. |
 | cert-manager | v1.17.2 | [platform/cert-manager.tf](../../platform/cert-manager.tf) | ClusterIssuers `letsencrypt-production` and `letsencrypt-staging`, Cloudflare DNS-01. Issues `lan-wildcard-tls` in `default` for `proxy2.lan.qidux.com` and `*.proxy2.lan.qidux.com`. |
 | reflector | v9.1.37 | [platform/cert-manager.tf](../../platform/cert-manager.tf) | Copies `default/lan-wildcard-tls` into other namespaces. Today only `argocd` asks for it in platform/; app namespaces do it in their manifests. |
-| sealed-secrets | chart 2.17.0 | Argo CD app [apps/sealed-secrets](../../apps/sealed-secrets/) | Controller `sealed-secrets` in `kube-system`, not the chart's usual `sealed-secrets-controller`, so `kubeseal` needs `--controller-name sealed-secrets`. Chart repo is `https://bitnami.github.io/sealed-secrets`; the old `bitnami-labs` URL returns 404. Its key exists only in the cluster (#23). |
+| sealed-secrets | chart 2.17.0 | Argo CD app [apps/sealed-secrets](../../apps/sealed-secrets/) | Controller `sealed-secrets` in `kube-system`, not the chart's usual `sealed-secrets-controller`, so `kubeseal` needs `--controller-name sealed-secrets`. Chart repo is `https://bitnami.github.io/sealed-secrets`; the old `bitnami-labs` URL returns 404. Key renewal is off; the keys are backed up ([Sealing keys](#sealing-keys)). |
 | Traefik | 2.11.10 (chart 27.0.201+up27.0.2) | k3s built-in | The only IngressClass. servicelb exposes ports 80 and 443 on all four node IPs (.5–.8). |
 | Local storage | k3s built-in | k3s | `local-path` StorageClass. See [Storage](#storage). |
 
@@ -177,16 +177,54 @@ are manual. Epic #19 removes them; each one links its issue.
 9. **Argo CD token:** log in with `argocd login argocd.proxy2.lan.qidux.com --grpc-web`,
    run `argocd account generate-token --account provisioner`, and put the
    result in `argocd_token` (#22).
-10. `just apps`. Argo CD then syncs every app.
-11. **Sealed secrets:** the new controller makes a new key, so existing
-    `sealed-*.yaml` files won't decrypt. Restore the old key before the
-    apps that use them sync, or re-seal them. There's no procedure yet
-    (#23). The controller makes a new key every 30 days and keeps the old
-    ones (14 keys on 2026-12-08), so a backup needs all of them. Today no
-    SealedSecret is deployed: only the commented-out apps (flight-school,
-    postgres) use them.
+10. **Sealing keys:** before `just apps`, restore them so the new controller
+    uses the old keys and existing SealedSecrets decrypt. See
+    [Sealing keys](#sealing-keys).
+11. `just apps`. Argo CD then syncs every app.
 12. **App data:** `local-path` volumes start empty. Restore them from the
     Proxmox backup of the old VMs, or set the apps up again (#17, #18).
+
+## Sealing keys
+
+* The controller's keys are `kubernetes.io/tls` secrets in `kube-system`
+  labelled `sealedsecrets.bitnami.com/sealed-secrets-key`. There are 14,
+  one per 30 days until renewal was turned off on 2026-12-08
+  (`keyrenewperiod: "0"` in [values.yaml](../../apps/sealed-secrets/values.yaml)).
+* **Backup:** all 14 in one file, `sealed-secrets-keys.json`, attached to the
+  "Homelab sealed-secrets keys" entry in the owner's password manager. Never in
+  the repo.
+* SealedSecrets from before this cluster (the `sealed-*.yaml` files in
+  `apps/postgres` and `apps/flight-school`) don't decrypt with any of them.
+
+### Back up
+
+Only needed if a new key appears, that is, if renewal is turned back on or a
+key is added by hand. Check the count first: `kubectl -n kube-system get secret -l sealedsecrets.bitnami.com/sealed-secrets-key`.
+
+```shell
+kubectl -n kube-system get secret -l sealedsecrets.bitnami.com/sealed-secrets-key -o json \
+  | jq '{apiVersion:"v1", kind:"List", items:[.items[] | {apiVersion:"v1", kind:"Secret", type, data,
+        metadata:{name:.metadata.name, namespace:.metadata.namespace, labels:.metadata.labels}}]}' \
+  > sealed-secrets-keys.json
+```
+
+The `jq` drops `uid` and `resourceVersion`, which would stop `kubectl apply`
+on a new cluster. Check the file works before storing it: seal a test secret
+with `kubeseal --controller-name sealed-secrets --controller-namespace kube-system`,
+then `kubeseal --recovery-unseal --recovery-private-key sealed-secrets-keys.json`
+should print it back. Then delete the local file.
+
+### Restore
+
+On a new cluster, before `just apps` installs the controller:
+
+```shell
+kubectl apply -f sealed-secrets-keys.json
+```
+
+If the controller is already running, also run
+`kubectl -n kube-system rollout restart deploy/sealed-secrets`: it reads keys
+only at startup. It seals new secrets with the newest key.
 
 ## Kubeconfig
 
