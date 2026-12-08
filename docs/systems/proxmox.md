@@ -86,8 +86,8 @@ step 10 is where the code takes over.
    `local`. TODO: record how it was made (probably `debian-11-standard` with
    `openssh-server` and root login allowed). Only the Nomad/Consul/Vault LXCs
    use it, and they are being retired (#28).
-10. **Hand off to code:** `just create-vm-template`, then `just metal`, then
-    the Kubernetes steps (`just platform`, `just apps`).
+10. **Hand off to code:** `just create-vm-template`, then follow the
+    [Kubernetes bootstrap](./kubernetes.md#bootstrap-from-zero).
 
 ## Storage
 
@@ -111,7 +111,7 @@ The `pve` volume group has 16 GB unallocated. Swap is an 8 GB LV.
 | 109 | nomad-compute-1 | VM | 2 | 4 GB | 32 GB | Hand (2023) | Z-Wave stick passthrough. Retiring (#28, #32). Also runs jobs not in this repo. |
 | 110–111 | vault1–2 | LXC | 1 | 512 MB | 8 GB | [Ansible](../../provisioning/vault.yml) | Retiring (#28) |
 | 113 | k8s-agent-1 | VM | 2 | 4 GB | 30 GB | Terraform | .6 |
-| 114 | k8s-server | VM | 2 | 2 GB | 40 GB | Terraform | .5 |
+| 114 | k8s-server | VM | 2 | 4 GB | 40 GB | Terraform | .5. Was 2 GB until 2026-12-07 ([why](./kubernetes.md#quirks)). |
 | 115 | k8s-agent-3 | VM | 2 | 4 GB | 30 GB | Terraform | .8 |
 | 116 | k8s-agent-2 | VM | 2 | 4 GB | 30 GB | Terraform | .7 |
 
@@ -122,8 +122,8 @@ All guests start on boot. The LXCs are unprivileged with nesting on.
 | | vCPU | RAM | Disk (provisioned) |
 |---|---|---|---|
 | Host | 8 threads | 32 GB | 338 GB thin pool |
-| Allocated now | 24 | 30 GB (+4 GB LXC swap) | 310 GB |
-| One more k3s cluster (#19) | +8 | +14 GB | +130 GB |
+| Allocated now | 24 | 32 GB (+4 GB LXC swap) | 310 GB |
+| One more k3s cluster (#19) | +8 | +16 GB | +130 GB |
 
 **RAM is the limit.** On 2026-12-07 the host was using 5 GB of swap, so it
 can't hold a second cluster as well. Nomad is retired first (#28), which frees

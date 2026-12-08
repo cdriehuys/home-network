@@ -7,7 +7,7 @@ Start here. Each section has its own index.
 | [Runbooks](./runbooks/README.md) | An alert fired or something is broken and you need steps to fix it. |
 | [Decisions](./decisions/README.md) | You want to know why something is set up the way it is. |
 | [Inventory](./inventory/README.md) | You want to know what hardware exists, where it is, and its history. |
-| [Systems](./systems/) | You need facts about a system: hardware, layout, quirks, past incidents. Currently: [TrueNAS](./systems/truenas.md), [Proxmox](./systems/proxmox.md). |
+| [Systems](./systems/) | You need facts about a system: hardware, layout, quirks, past incidents. Currently: [TrueNAS](./systems/truenas.md), [Proxmox](./systems/proxmox.md), [Kubernetes](./systems/kubernetes.md). |
 
 ## Roadmap
 
@@ -31,6 +31,7 @@ Run these through `just` (`just --list`). All are read-only on the host they tar
 
 * `just nas-report`: one-shot TrueNAS disk diagnostics ([script](../scripts/truenas-disk-report.sh)).
 * `just pve-report`: one-shot Proxmox host facts for the [systems page](./systems/proxmox.md) ([script](../scripts/proxmox-host-report.sh)).
+* `just k8s-report`: one-shot k3s cluster facts for the [systems page](./systems/kubernetes.md) ([script](../scripts/k8s-cluster-report.sh)). Reads `platform/.kubeconfig`.
 * `just nas-snapshot`: regenerate the [disk inventory](./inventory/truenas-disks.md) and check it against [drives.csv](./inventory/drives.csv).
 
 ## Adding docs

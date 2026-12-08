@@ -1,0 +1,243 @@
+# Kubernetes
+
+Reference facts for the k3s cluster, and the full order to build it from an
+empty Proxmox host. Commands live in the [`justfile`](../../justfile) and the
+READMEs next to the code; this page links to them.
+
+* **What:** k3s on four VMs on the [Proxmox host](./proxmox.md). It runs the
+  apps in [`apps/`](../../apps/) through Argo CD. Some workloads are still on
+  Nomad (#28).
+* **API:** `https://192.168.1.5:6443` (the server VM). Kubeconfig:
+  `platform/.kubeconfig`, see [Kubeconfig](#kubeconfig).
+* **Ingress:** `*.proxy2.lan.qidux.com`, TLS from one wildcard certificate.
+  Argo CD is at <https://argocd.proxy2.lan.qidux.com>.
+* **Diagnostics:** `just k8s-report` collects the live facts on this page in
+  one read-only run ([script](../../scripts/k8s-cluster-report.sh)). It lists
+  secret names but not their contents. Don't commit the output.
+* **Code:** three layers, applied in order. Each is its own Terraform Cloud
+  workspace in org `cdriehuys-lan`.
+
+| Layer | Directory | Makes | Workspace |
+|-------|-----------|-------|-----------|
+| Metal | [`metal/`](../../metal/) | VMs (Terraform), k3s (Ansible) | tagged `homelab` |
+| Platform | [`platform/`](../../platform/) | Cilium, Argo CD, cert-manager, reflector, NFS volumes | `homelab-platform` |
+| Apps | [`apps/`](../../apps/) | One Argo CD Application per app | `homelab-apps` |
+
+## Topology
+
+| VM | IP | vCPU | RAM | Disk | Role |
+|----|----|------|-----|------|------|
+| `k8s-server` | 192.168.1.5 | 2 | 4 GB | 40 GB | k3s server (control plane, SQLite datastore). Also runs pods: it has no taint. |
+| `k8s-agent-1` | 192.168.1.6 | 2 | 4 GB | 30 GB | k3s agent |
+| `k8s-agent-2` | 192.168.1.7 | 2 | 4 GB | 30 GB | k3s agent |
+| `k8s-agent-3` | 192.168.1.8 | 2 | 4 GB | 30 GB | k3s agent |
+
+Sizes are in [metal/main.tf](../../metal/main.tf). Proxmox IDs are in the
+[guests table](./proxmox.md#guests). All four are on the one Proxmox host, so
+there is no HA: one control-plane node, one disk.
+
+* **k3s:** `v1.32.1+k3s1`, pinned in
+  [group_vars/all/k3s.yml](../../metal/group_vars/all/k3s.yml). Installed by
+  the `k3s.orchestration` collection ([k3s-ansible](https://github.com/k3s-io/k3s-ansible)),
+  pinned to a 2024-10-08 commit in [requirements.yml](../../requirements.yml).
+  Updating both is #13.
+* **Server args:** `--flannel-backend=none --disable-network-policy`, so Cilium
+  can be the CNI. Until `just platform` installs Cilium, nodes stay `NotReady`.
+* **OS:** Debian 12 from the Packer template ([how VMs are built](./proxmox.md#how-vms-are-built)).
+  Ansible also installs `nfs-common` and node_exporter ([site.yml](../../metal/site.yml)).
+* **Live (2026-12-08):** all four nodes `Ready` on `v1.32.1+k3s1`, kernel
+  6.1.0-40, containerd 1.7.23-k3s2. Built 2025-10-28.
+* **Server RAM** was 2 GB until 2026-12-07, when k3s ran out of memory on
+  restart. It's now 4 GB.
+
+## Platform components
+
+| Component | Version | Installed by | Notes |
+|-----------|---------|--------------|-------|
+| Cilium | chart 1.17.0 | [platform/main.tf](../../platform/main.tf) | CNI. Namespace `cilium`, 1 operator replica, Prometheus metrics on. |
+| Argo CD | chart `argo-cd` 7.6.9 | [platform/main.tf](../../platform/main.tf) | Namespace `argocd`. Server runs `--insecure`; TLS ends at the ingress. Local account `provisioner` (API key + login, `role:admin`) is what `apps/` uses. |
+| cert-manager | v1.17.2 | [platform/cert-manager.tf](../../platform/cert-manager.tf) | ClusterIssuers `letsencrypt-production` and `letsencrypt-staging`, Cloudflare DNS-01. Issues `lan-wildcard-tls` in `default` for `proxy2.lan.qidux.com` and `*.proxy2.lan.qidux.com`. |
+| reflector | v9.1.37 | [platform/cert-manager.tf](../../platform/cert-manager.tf) | Copies `default/lan-wildcard-tls` into other namespaces. Today only `argocd` asks for it in platform/; app namespaces do it in their manifests. |
+| sealed-secrets | chart 2.17.0 | Argo CD app [apps/sealed-secrets](../../apps/sealed-secrets/) | Controller `sealed-secrets-controller` in `kube-system`. Its key exists only in the cluster (#23). |
+| Traefik | 2.11.10 (chart 27.0.201+up27.0.2) | k3s built-in | The only IngressClass. servicelb exposes ports 80 and 443 on all four node IPs (.5–.8). |
+| Local storage | k3s built-in | k3s | `local-path` StorageClass. See [Storage](#storage). |
+
+All Helm releases match the pins above and were installed on 2025-10-28.
+Argo CD's app version is v2.12.4.
+
+## Apps
+
+Defined in [apps/vars.tf](../../apps/vars.tf). Each becomes an Argo CD
+Application that tracks `HEAD` of this repo with auto-sync, prune and
+self-heal. #8 will
+list what each app holds and how it's backed up; this table is only where
+each one runs.
+
+| App | Namespace | Volumes | Notes |
+|-----|-----------|---------|-------|
+| homepage | `homepage` | none | Helm chart wrapper. At `proxy2.lan.qidux.com`. |
+| sonarr, radarr, prowlarr | `media` | `local-path` config, NFS media and backups | |
+| sabnzbd | `media` | `local-path` config, NFS media and backups | |
+| registry | `registry` | NFS | Static PV in [apps/registry/pv.yaml](../../apps/registry/pv.yaml) |
+| sealed-secrets | `kube-system` | none | See above |
+| grafana, prometheus, node-exporter | `monitoring` | `local-path` | Being dropped (#25) |
+| house-docs | `house-docs` | none | Being dropped (#25) |
+| flight-school, postgres | | | Commented out in vars.tf, not deployed |
+
+`apps/whoami` has manifests but no Application.
+
+On 2026-12-08 every app was `Synced` and `Healthy` except:
+
+* **prometheus:** `Progressing`. It has been crash-looping for 142 days (over
+  40,000 restarts) because `prometheus.yml` is missing. It's being dropped
+  (#25).
+* **sealed-secrets:** sync `Unknown`. Argo CD's `helm dependency build`
+  fails ("no cached repository"). The controller still runs from its last
+  sync. [Chart.yaml](../../apps/sealed-secrets/Chart.yaml) is also named
+  `sabnzbd`, a copy-paste leftover.
+
+## Storage
+
+| StorageClass | Backed by | Used by | Defined in |
+|--------------|-----------|---------|------------|
+| `local-path` | A directory on the node the pod first ran on | App config (the *arrs, sabnzbd, grafana, prometheus) | k3s built-in |
+| `nfs-shared` | Static PVs on TrueNAS `freenas.lan.qidux.com`. No provisioner: each PV is written by hand. | Media and backups (`media` namespace), registry | [platform/storage.tf](../../platform/storage.tf), [apps/registry/pv.yaml](../../apps/registry/pv.yaml) |
+
+NFS exports used: `/mnt/Primary/Media`, `/mnt/Primary/backups/media-downloaders`,
+`/mnt/Primary/applications/registry` (pool details on the
+[TrueNAS page](./truenas.md)). The PVs claim `1Gi` but NFS doesn't enforce it.
+
+`local-path` volumes live on one VM's disk, so the pod is pinned to that
+node. Their only backup is the nightly Proxmox backup of the whole VM
+([Backups](./proxmox.md#backups), #17). Replacing them is epic #14 (#15, #16,
+#18). App volumes won't move to NFS: sqlite apps broke on it.
+
+| Volume | Node | Size |
+|--------|------|------|
+| sabnzbd config | `k8s-server` | 256 Mi |
+| sonarr config | `k8s-agent-1` | 1 Gi |
+| grafana data | `k8s-agent-1` | 1 Gi |
+| prowlarr config | `k8s-agent-2` | 256 Mi |
+| radarr config | `k8s-agent-3` | 256 Mi |
+| prometheus data | `k8s-agent-3` | 5 Gi |
+
+## Bootstrap from zero
+
+The order to build the cluster on an empty Proxmox host. Steps in **bold**
+are manual. Epic #19 removes them; each one links its issue.
+
+1. **Proxmox ready:** steps 1–9 of the
+   [Proxmox bootstrap](./proxmox.md#bootstrap-from-bare-metal).
+2. **Workstation:**
+   * `ansible-galaxy install -r requirements.yml`
+   * `terraform login` for Terraform Cloud org `cdriehuys-lan`
+   * `argocd`, `kubectl`, `helm`, `just`, `jq` (the devcontainer has them)
+   * Variables: `proxmox_api_token` in `metal/local.auto.tfvars`
+     ([metal/README.md](../../metal/README.md#proxmox-authentication)).
+     `email` and `cloudflare_api_token` go in `platform/local.auto.tfvars`,
+     and `argocd_server` and `argocd_token` in `apps/local.auto.tfvars`. All
+     three files are gitignored. The workspaces use local execution, so
+     Terraform Cloud holds only state, not variables. Without the files,
+     Terraform prompts for each value. On 2026-12-08 the platform and apps
+     files weren't on the workstation:
+     * `cloudflare_api_token`: the live copy is in the cluster, in secret
+       `cloudflare-api-token-secret` in `cert-manager`.
+     * `argocd_token`: make a new one in step 9.
+     * `argocd_server`: `argocd.proxy2.lan.qidux.com:443`.
+   * `terraform login` comes first: the kubeconfig fetch and `just ssh` read
+     Terraform outputs.
+3. `just create-vm-template`, if no template tagged `debian_12;template`
+   exists (#24).
+4. `just metal`: `metal-provision` (Terraform makes the VMs), then
+   `metal-configure` (Ansible installs k3s), then `metal-fetch-kubeconfig`.
+5. **Kubeconfig handoff:** step 4 writes `platform/.kubeconfig` and points
+   it at the server IP. `platform/` Terraform reads that file directly.
+   Everything else uses your default kubeconfig, so for `kubectl` and step 8
+   run `export KUBECONFIG=$PWD/platform/.kubeconfig`. Check the fetch really
+   ran (see [Quirks](#quirks)).
+6. **`just platform`, in two passes (unverified, #26 confirms it):**
+   1. Comment out the three `kubernetes_manifest` resources in
+      [cert-manager.tf](../../platform/cert-manager.tf) (both ClusterIssuers
+      and `wildcard_cert`). Terraform can't plan them until cert-manager's
+      CRDs exist (#20).
+   2. `just platform`. If it fails because the `cert-manager` or `argocd`
+      namespace doesn't exist yet, run it again (#21).
+   3. Uncomment them and `just platform` again.
+   4. Wait for `kubectl get certificate -n default lan-wildcard` to show
+      `Ready`.
+7. **DNS:** make `*.proxy2.lan.qidux.com` and `proxy2.lan.qidux.com` resolve
+   to all four node IPs (192.168.1.5–.8). servicelb answers on each.
+   The records are `unbound_static_routes` in
+   [provisioning/group_vars/dns/dns.yml](../../provisioning/group_vars/dns/dns.yml),
+   which the [unbound role](../../provisioning/roles/unbound/tasks/main.yml)
+   writes into unbound on the Pis. Same IPs on a rebuild means no change;
+   new IPs mean editing that file and re-running [dns.yml](../../provisioning/dns.yml).
+8. **`just reset-initial-argocd-password`:** asks for a new admin password,
+   then deletes the initial secret. Needs DNS from step 7.
+9. **Argo CD token:** log in with `argocd login argocd.proxy2.lan.qidux.com --grpc-web`,
+   run `argocd account generate-token --account provisioner`, and put the
+   result in `argocd_token` (#22).
+10. `just apps`. Argo CD then syncs every app.
+11. **Sealed secrets:** the new controller makes a new key, so existing
+    `sealed-*.yaml` files won't decrypt. Restore the old key before the
+    apps that use them sync, or re-seal them. There's no procedure yet
+    (#23). The controller makes a new key every 30 days and keeps the old
+    ones (14 keys on 2026-12-08), so a backup needs all of them. Today no
+    SealedSecret is deployed: only the commented-out apps (flight-school,
+    postgres) use them.
+12. **App data:** `local-path` volumes start empty. Restore them from the
+    Proxmox backup of the old VMs, or set the apps up again (#17, #18).
+
+## Kubeconfig
+
+* `platform/.kubeconfig` is the k3s admin config (`/etc/rancher/k3s/k3s.yaml`)
+  with `127.0.0.1` replaced by the server IP
+  ([download-kubeconfig.yml](../../metal/download-kubeconfig.yml)). It's in
+  `.gitignore`.
+* It is cluster-admin. A rebuilt cluster makes a new one, and the old file
+  gets `Unauthorized`.
+* Its client certificate lasts one year. See the certificate quirk below.
+* The fetch writes it world-readable even though the playbook asks for
+  `600`, so run `chmod 600 platform/.kubeconfig` after fetching.
+
+## Quirks
+
+* **`metal-fetch-kubeconfig` can skip the fetch.** It checks
+  `kubectl auth can-i get pods` against your *default* kubeconfig, not
+  `platform/.kubeconfig`. If any default context works, it exits early and
+  leaves a stale `platform/.kubeconfig`. Fix: delete the file and run
+  `KUBECONFIG=platform/.kubeconfig just metal-fetch-kubeconfig`.
+* **Plaintext join token.** `token: "change-me-later"` in
+  [k3s.yml](../../metal/group_vars/all/k3s.yml) is committed to a public repo
+  (#11).
+* **Hidden ordering in platform/.** `wildcard_cert` has no `depends_on` on
+  cert-manager, and the `argocd` copy of `lan-wildcard-tls` relies on
+  reflector without declaring it (#20, #21).
+* **A push to `main` deploys.** Apps track `HEAD` with auto-sync and prune,
+  so deleting a directory under `apps/` deletes the workload.
+* **`letsencrypt-staging` is unused.** It's there for testing issuance
+  without rate limits.
+* **The *arrs use `local-path` for config,** so each pod is pinned to the
+  node that holds its volume. If that VM is lost, so is the config.
+* **Client certificates expire after a year,** and k3s renews them only
+  when it starts. Nothing restarted k3s between 2025-10-28 and 2026-10-28, so
+  every client certificate expired and the kubeconfig got `Unauthorized`.
+  Apps kept serving. Fix: restart `k3s` on the server and `k3s-agent` on each
+  agent, then fetch the kubeconfig again. The new certificates expire
+  2027-12-07. A restart within 90 days of expiry renews them early.
+* **The SQLite datastore grew to 15.7 GB.** k3s keeps its state in
+  `/var/lib/rancher/k3s/server/db/state.db`. On 2026-12-07 kine's compaction
+  was 5.6 million revisions behind (about 76 days of writes). The restart
+  spent about an hour compacting before the API came up, and the file
+  doesn't shrink without a `VACUUM` while k3s is stopped. Why compaction fell
+  behind is unknown.
+* **The server runs workloads,** including sabnzbd, whose config volume is
+  pinned there. At 2 GB of RAM this left too little for k3s itself.
+* **cilium-operator has restarted about 6,500 times,** likely from losing its
+  leader lease while the API was slow. It was stable after the restart.
+* **Workstation `kubectl` is v1.20,** 12 minor versions behind the server.
+  Simple commands work. Upgrade it if something odd happens.
+* **Harmless warnings:** `InvalidDiskCapacity` and
+  `PossibleMemoryBackedVolumesOnDisk` on every node, and image GC on
+  `k8s-server` failing to free space. The wildcard certificate and both
+  ClusterIssuers are `Ready`.

@@ -31,6 +31,9 @@ Default | Default network | 192.168.1.0/24 | -
 
 ### Kubernetes Cluster (2024-present)
 
+*Current facts and the bootstrap order are on the
+[Kubernetes systems page](./docs/systems/kubernetes.md).*
+
 __Components:__
 * One Proxmox node
   * One K3s server
