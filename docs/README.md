@@ -43,7 +43,3 @@ Run these through `just` (`just --list`). All are read-only on the host they tar
 * Does it explain how to run code in one directory? Put it in that directory's README.
 * None of these? Add a new section folder here when the first doc for it
   shows up, and link it in the table above.
-
-## To migrate
-
-* The root README's "Troubleshooting → External DNS Failures" note could become a runbook.
