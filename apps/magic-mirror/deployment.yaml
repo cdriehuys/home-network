@@ -39,6 +39,11 @@ spec:
                 name: magic-mirror-env
 
           volumeMounts:
+            # MagicMirror writes basepath.js and custom.css into config/ at
+            # start. The image has no config/ dir, so without this the kubelet
+            # makes a root-owned one for the subPath mount below.
+            - name: config-dir
+              mountPath: /opt/magic_mirror/config
             - name: config
               mountPath: /opt/magic_mirror/config/config.js
               subPath: config.js
@@ -58,6 +63,8 @@ spec:
             periodSeconds: 30
 
       volumes:
+        - name: config-dir
+          emptyDir: {}
         - name: config
           configMap:
             name: magic-mirror-config
