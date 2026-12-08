@@ -16,8 +16,8 @@ live in the READMEs next to the code; this page links to them.
   ingress is `*.proxy2`.
 * **Diagnostics:** `just nomad-report` collects the live facts on this page in
   one read-only run ([script](../../scripts/nomad-report.sh)). It reads Vault
-  key names only if `VAULT_TOKEN` is set, and never reads values. The output
-  names the private jobs, so don't commit it.
+  key names only if `VAULT_TOKEN` is set, and never reads values. Don't
+  commit the output: it has internal IPs.
 * **Code:** Ansible in [`provisioning/`](../../provisioning/README.md)
   ([consul.yml](../../provisioning/consul.yml),
   [vault.yml](../../provisioning/vault.yml),
@@ -64,7 +64,6 @@ data is backed up is in the [service inventory](../inventory/services.md).
 | traefik | `traefik:v2.11.18` | nomadcompute1 (any compute node can run it) | ports 80, 443, 8080 on the host | `cloudflare` | `/nfs/nomad/traefik-certs/production` (ACME certs) | #31 |
 | home-assistant | `home-assistant:2025.10.3` and `cloudflared:latest` | nomadcompute1 | `homeassistant`, host port 8123, plus a Cloudflare tunnel | `home/location`, `google/home-assistant`, `cloudflare/tunnels/home-assistant` | `/nfs/nomad/home-assistant` | #32 |
 | zwave-js | `zwave-js-ui:11.5.2` | nomadcompute1 only (`meta.zwave_device`) | `zwave`, `ws.zwave` | none | `/nfs/nomad/zwave-js/store` | #32 |
-| Two private jobs | Not in this repo | One per compute node, pinned by name | Under `proxy` | none | Local disk and NFS | #36 |
 
 `magic-mirror-controller` (`mm-controller`) is also behind Traefik, but it runs
 on `bedmirror` itself. Ansible registers it in Consul
@@ -176,11 +175,19 @@ one.
 * **Old host volumes** for prowlarr, radarr, sabnzbd and sonarr (`/opt/*`)
   are still defined on both compute nodes. Those apps run on Kubernetes now.
   So are `docker-registry` and `magic-mirror-{config,css}`, whose jobs were
-  retired in #29 and #30 and whose NFS directories are deleted.
+  retired in #29 and #30. Their NFS directories were deleted, then recreated
+  empty on 2026-12-08 (see the next quirk).
   [nomad.yml](../../provisioning/nomad.yml) still lists them; #35 removes the
   role. `prometheus` (`/opt/prometheus`) is defined on both
   nodes by hand, not in nomad.yml. Its job was purged in #41, and its 88 MB of
   data is left on nomadcompute2's disk for #35 to delete.
+* **A Nomad client won't start if a host volume's path is missing.** It
+  checks every `host_volume` path only at startup, so a deleted directory goes
+  unnoticed until the agent restarts. Then it fails with `failed to validate
+  volume` and systemd retries every 2 seconds. Running containers keep going,
+  but the node goes `down`. On 2026-12-08 this hit nomadcompute2 after #36. The
+  fix was recreating the three directories above, empty. Before deleting a
+  volume's data, remove its `host_volume` first.
 * **Traefik's dashboard is open** on port 8080 of nomadcompute1
   (`api.insecure: true`).
 * **`cloudflared:latest`** isn't pinned, so a restart can change its version.

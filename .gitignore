@@ -22,5 +22,5 @@ pve-report*.txt
 # Ad-hoc Kubernetes cluster reports
 k8s-report*.txt
 
-# Ad-hoc Nomad reports (name private jobs)
+# Ad-hoc Nomad reports (internal IPs)
 nomad-report*.txt

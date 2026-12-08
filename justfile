@@ -154,7 +154,7 @@ k8s-report out='k8s-report.txt':
 [group('nomad')]
 nomad-report out='nomad-report.txt':
     sh scripts/nomad-report.sh > {{ out }}
-    @echo "Wrote {{ out }}. It has internal IPs and private job names: don't commit it."
+    @echo "Wrote {{ out }}. It has internal IPs: don't commit it."
 
 # Collect Proxmox host facts into a report file (read-only)
 [group('metal')]

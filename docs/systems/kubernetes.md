@@ -89,6 +89,12 @@ how it's backed up is in the [service inventory](../inventory/services.md).
 
 `apps/whoami` has manifests but no Application.
 
+Argo CD also has one Application that isn't defined here. It deploys two
+private apps from a private repository, which holds its own Application,
+repository credential and README, so `argocd app list` shows one more app than
+`vars.tf`. Their storage is in the tables below, without names. Their SMB
+share follows [SMB shares](#smb-shares).
+
 On 2026-12-08 every app was `Synced` and `Healthy` except:
 
 * **prometheus:** `Progressing`. It has been crash-looping for 142 days (over
@@ -101,8 +107,8 @@ On 2026-12-08 every app was `Synced` and `Healthy` except:
 
 | StorageClass | Backed by | Used by | Defined in |
 |--------------|-----------|---------|------------|
-| `local-path` | A directory on the node the pod first ran on | App config (the *arrs, sabnzbd, grafana, prometheus) | k3s built-in |
-| `nfs-shared` | Static PVs on TrueNAS `freenas.lan.qidux.com`. No provisioner: each PV is written by hand. | Media and backups (`media` namespace), registry | [platform/storage.tf](../../platform/storage.tf), [apps/registry/pv.yaml](../../apps/registry/pv.yaml) |
+| `local-path` | A directory on the node the pod first ran on | App config (the *arrs, sabnzbd, grafana, prometheus, the private apps) | k3s built-in |
+| `nfs-shared` | Static PVs on TrueNAS `freenas.lan.qidux.com`. No provisioner: each PV is written by hand. | Media and backups (`media` namespace), registry, the private apps | [platform/storage.tf](../../platform/storage.tf), [apps/registry/pv.yaml](../../apps/registry/pv.yaml) |
 
 NFS exports used: `/mnt/Primary/Media`, `/mnt/Primary/backups/media-downloaders`,
 `/mnt/Primary/applications/registry` (pool details on the
@@ -124,6 +130,8 @@ node. Their only backup is the nightly Proxmox backup of the whole VM
 | prowlarr config | `k8s-agent-2` | 256 Mi |
 | radarr config | `k8s-agent-3` | 256 Mi |
 | prometheus data | `k8s-agent-3` | 5 Gi |
+| Private app config | `k8s-agent-3` | 1 Gi |
+| Private app config | `k8s-agent-2` | 5 Gi |
 
 ### SMB shares
 
