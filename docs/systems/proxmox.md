@@ -180,4 +180,5 @@ Run it with `just create-vm-template`, then `just metal`.
   Only the ACME certificate (`pveproxy-ssl.pem`) is served.
 * **PVE 8 is the old release.** PVE 9 is current. TODO: check the PVE 8 end of
   life date and plan the upgrade.
-* The LXC playbooks pass a plaintext root password (#12).
+* The LXC playbooks set a throwaway root password (`abcde`). It's only used to
+  bootstrap the `ansible` user, and SSH password login is then turned off.

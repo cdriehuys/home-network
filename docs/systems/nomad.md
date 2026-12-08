@@ -191,7 +191,8 @@ one.
 * **Traefik's dashboard is open** on port 8080 of nomadcompute1
   (`api.insecure: true`).
 * **`cloudflared:latest`** isn't pinned, so a restart can change its version.
-* **Plaintext LXC root password** in the playbooks (#12).
+* **Throwaway LXC root password** (`abcde`) in the playbooks. It's only used to
+  bootstrap the `ansible` user; `ssh-harden` then turns off password login.
 * **Jobs aren't deployed by any automation.** Ansible provisions the hosts,
   but someone ran `nomad job run` by hand, so the files drift (see
   [Jobs](#jobs)).
