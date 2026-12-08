@@ -25,7 +25,7 @@ Reference facts for the NAS. Steps for fixing problems live in the
   [service inventory](../inventory/services.md).
 * **Used by:** k8s NFS volumes in [`platform/storage.tf`](../../platform/storage.tf)
   (`/mnt/Primary/Media`, `/mnt/Primary/backups/media-downloaders`) and the
-  registry in [`apps/registry/pv.yaml`](../../apps/registry/pv.yaml).
+  private apps' data under `/mnt/Primary/applications`.
 * **Spare:** keep one cold spare on hand: a drive with status `Storage` in
   [drives.csv](../inventory/drives.csv).
 
@@ -42,7 +42,7 @@ Live on 2026-12-08:
 
 | Share (dataset) | Clients | Maproot | Hosts | Permissions | Covers |
 |-----------------|---------|---------|-------|-------------|--------|
-| `/mnt/Primary/applications` | k8s nodes | `root:wheel` | 192.168.1.5–.8 | 755, owned by root, no ACL | `registry/` ([apps/registry](../../apps/registry/pv.yaml)) |
+| `/mnt/Primary/applications` | k8s nodes | `root:wheel` | 192.168.1.5–.8 | 755, owned by root, no ACL | The private apps' data. `registry/` is left from the registry dropped in #25. |
 | `/mnt/Primary/backups` | k8s nodes | none (root squashed) | any | 777 with ACL | `media-downloaders/`, the *arr apps' scheduled backups |
 | `/mnt/Primary/backups/proxmox` | Proxmox host | none (root squashed) | any | 777 with ACL. Files are written as uid 65534. | [Proxmox backups](./proxmox.md#backups) |
 | `/mnt/Primary/Media` | k8s nodes; Nomad compute nodes until #35 | `root` | any | 777 with ACL | Media for sonarr, radarr and sabnzbd |
@@ -52,9 +52,10 @@ All are read-write, Mapall empty, and enabled.
 
 **What a client needs:** a client that writes as root needs either Maproot
 `root` or a directory it can write to as the squashed user (777, as on
-`backups`). `applications` has no ACL and is 755, so the registry, which runs
-as root, needs Maproot `root`. Without it, pushes fail with
-`mkdir … permission denied` while pulls still work (#29). Give Maproot
+`backups`). `applications` has no ACL and is 755. It got Maproot `root` for
+the registry, which ran as root: without it, pushes failed with
+`mkdir … permission denied` while pulls still worked (#29). The registry is
+gone (#25); check what the private apps need before removing it. Give Maproot
 `root` only to the hosts that need it: it gives them root on the dataset.
 
 **Open to the whole LAN:** `Media` and `nomad` have Maproot `root` and no host

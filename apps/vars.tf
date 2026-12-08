@@ -17,37 +17,13 @@ variable "apps" {
   description = "Applications to deploy"
 
   default = {
-    # "flight-school" = {
-    #   namespace = "flight-school"
-    #   path      = "apps/flight-school"
-    # }
-    "grafana" = {
-      namespace = "monitoring"
-      path      = "apps/grafana"
-    }
     "homepage" = {
       namespace = "homepage"
       path      = "apps/homepage"
     }
-    "house-docs" = {
-      namespace = "house-docs"
-      path = "apps/house-docs"
-    }
     "magic-mirror" = {
       namespace = "magic-mirror"
       path      = "apps/magic-mirror"
-    }
-    "node-exporter" = {
-      namespace = "monitoring"
-      path      = "apps/node-exporter"
-    }
-    # "postgres" = {
-    #   namespace = "postgres"
-    #   path      = "apps/postgres"
-    # }
-    "prometheus" = {
-      namespace = "monitoring"
-      path      = "apps/prometheus"
     }
     "prowlarr" = {
       namespace = "media"
@@ -56,10 +32,6 @@ variable "apps" {
     "radarr" = {
       namespace = "media"
       path      = "apps/radarr"
-    }
-    "registry" = {
-      namespace = "registry"
-      path      = "apps/registry"
     }
     "sabnzbd" = {
       namespace = "media"

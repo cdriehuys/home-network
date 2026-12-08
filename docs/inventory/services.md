@@ -31,12 +31,7 @@ this page is the one table to check before moving or dropping anything.
 | sabnzbd | k8s | `media` | Config: `local-path` on `k8s-server`. Media: NFS `/mnt/Primary/Media`. | Config: B2, from the app's built-in backup job; also Proxmox nightly. Media: No. | Config moves to new storage (#18) |
 | *arr app backups | k8s | `media` | NFS `/mnt/Primary/backups/media-downloaders`, mounted at `/backups` in sonarr, radarr, prowlarr and sabnzbd | B2 | Restore one from the app's own backup settings |
 | homepage | k8s | `homepage` | None | Nothing to back up | |
-| registry | k8s | `registry` | NFS `/mnt/Primary/applications/registry` | B2 | Serves only house-docs; both go in #25 |
 | sealed-secrets | k8s | `kube-system` | Signing keys, in the k3s datastore on `k8s-server` | Proxmox nightly only | Key backup (#23) |
-| grafana | k8s | `monitoring` | `local-path` on `k8s-agent-1` | Proxmox nightly | **Dropping** (#25) |
-| prometheus | k8s | `monitoring` | `local-path` on `k8s-agent-3` | Proxmox nightly | **Dropping** (#25). Crash-looping. |
-| node-exporter | k8s | `monitoring` | None | Nothing to back up | **Dropping** (#25) |
-| house-docs | k8s | `house-docs` | None | Nothing to back up | **Dropping** (#25) |
 | magic-mirror | k8s | `magic-mirror` | None. Config is in git, secrets are SealedSecrets. | Rebuilt from code | Moved from Nomad in #30 |
 | traefik | Nomad | `traefik` | ACME certs on NFS `/mnt/Primary/nomad/traefik-certs` | B2 | Replaced (#31) |
 | home-assistant | Nomad | `home-assistant` | State on NFS `/mnt/Primary/nomad/home-assistant`. Config in the `home-assistant` GitHub repo. Secrets in Vault. | State: B2. Config: GitHub. Secrets: see Vault. | Moving to k8s (#32) |
@@ -55,15 +50,16 @@ Retired: the Nomad docker-registry (#29) and magic-mirror (#30) jobs. Their
 data under `/mnt/Primary/nomad/` is deleted. The Nomad prometheus job (#41) is purged;
 its data is left in `/opt/prometheus` on `nomad-compute-2` until #35.
 
-Not deployed: `apps/flight-school` and `apps/postgres` are commented out in
-[apps/vars.tf](../../apps/vars.tf). Both are **being dropped** (#25).
+Dropped from k8s (#25): grafana, prometheus, node-exporter, house-docs and the
+registry, plus flight-school and postgres, which were never deployed.
+Monitoring that alerts can come back as a separate project.
 
 ## Gaps
 
 * **App config on `local-path` is tied to one node.** sonarr, radarr and
   prowlarr and sabnzbd also write their own scheduled backups to NFS, so their
-  config survives a lost VM. grafana and prometheus have only the whole-VM
-  backup, which has never been restored (#17), and they're being dropped. #18 moves the volumes.
+  config survives a lost VM. The private apps' config has only the whole-VM
+  backup, which has never been restored (#17). #18 moves the volumes.
 * **The sealed-secrets key can only come back with the `k8s-server` VM.** A
   rebuilt cluster can't decrypt old SealedSecrets without it (#23).
 * **Vault's only copy is in Consul** ([hidden dependency 5](../systems/nomad.md#hidden-dependencies)).

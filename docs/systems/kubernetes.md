@@ -81,11 +81,7 @@ how it's backed up is in the [service inventory](../inventory/services.md).
 | prowlarr | `media` | `local-path` config, NFS backups | |
 | sabnzbd | `media` | `local-path` config, NFS media and backups | |
 | magic-mirror | `magic-mirror` | none | Community image `karsten13/magicmirror`, pinned by digest. `config.js` is a ConfigMap; secrets come from a SealedSecret as env vars (`SECRET_*` ones stay server-side). A ConfigMap change needs `kubectl -n magic-mirror rollout restart deploy/magic-mirror`: it's mounted with `subPath`, so the pod never sees updates. The `bedmirror` kiosk loads it. |
-| registry | `registry` | NFS | Static PV in [apps/registry/pv.yaml](../../apps/registry/pv.yaml). No auth. Serves only house-docs, so it can go with it (#25). |
 | sealed-secrets | `kube-system` | none | See above |
-| grafana, prometheus, node-exporter | `monitoring` | `local-path` | Being dropped (#25) |
-| house-docs | `house-docs` | none | Being dropped (#25) |
-| flight-school, postgres | | | Commented out in vars.tf, not deployed. Being dropped (#25) |
 
 `apps/whoami` has manifests but no Application.
 
@@ -97,9 +93,8 @@ share follows [SMB shares](#smb-shares).
 
 On 2026-12-08 every app was `Synced` and `Healthy` except:
 
-* **prometheus:** `Progressing`. It has been crash-looping for 142 days (over
-  40,000 restarts) because `prometheus.yml` is missing. It's being dropped
-  (#25).
+* **prometheus:** `Progressing`. It had been crash-looping for 142 days (over
+  40,000 restarts) because `prometheus.yml` was missing. Dropped in #25.
 * **sealed-secrets:** sync `Unknown`, because its chart repository had moved
   (see the platform table). Fixed in #40.
 
@@ -107,11 +102,11 @@ On 2026-12-08 every app was `Synced` and `Healthy` except:
 
 | StorageClass | Backed by | Used by | Defined in |
 |--------------|-----------|---------|------------|
-| `local-path` | A directory on the node the pod first ran on | App config (the *arrs, sabnzbd, grafana, prometheus, the private apps) | k3s built-in |
-| `nfs-shared` | Static PVs on TrueNAS `freenas.lan.qidux.com`. No provisioner: each PV is written by hand. | Media and backups (`media` namespace), registry, the private apps | [platform/storage.tf](../../platform/storage.tf), [apps/registry/pv.yaml](../../apps/registry/pv.yaml) |
+| `local-path` | A directory on the node the pod first ran on | App config (the *arrs, sabnzbd, the private apps) | k3s built-in |
+| `nfs-shared` | Static PVs on TrueNAS `freenas.lan.qidux.com`. No provisioner: each PV is written by hand. | Media and backups (`media` namespace), the private apps | [platform/storage.tf](../../platform/storage.tf) |
 
 NFS exports used: `/mnt/Primary/Media`, `/mnt/Primary/backups/media-downloaders`,
-`/mnt/Primary/applications/registry` (pool details on the
+and the private apps' data under `/mnt/Primary/applications` (pool details on the
 [TrueNAS page](./truenas.md)). The PVs claim `1Gi` but NFS doesn't enforce it.
 Apps that run as root need the share settings in
 [NFS shares](./truenas.md#nfs-shares). Without them, writes fail and reads
@@ -126,10 +121,8 @@ node. Their only backup is the nightly Proxmox backup of the whole VM
 |--------|------|------|
 | sabnzbd config | `k8s-server` | 256 Mi |
 | sonarr config | `k8s-agent-1` | 1 Gi |
-| grafana data | `k8s-agent-1` | 1 Gi |
 | prowlarr config | `k8s-agent-2` | 256 Mi |
 | radarr config | `k8s-agent-3` | 256 Mi |
-| prometheus data | `k8s-agent-3` | 5 Gi |
 | Private app config | `k8s-agent-3` | 1 Gi |
 | Private app config | `k8s-agent-2` | 5 Gi |
 
@@ -235,8 +228,8 @@ are manual. Epic #19 removes them; each one links its issue.
 * **Backup:** all 14 in one file, `sealed-secrets-keys.json`, attached to the
   "Homelab sealed-secrets keys" entry in the owner's password manager. Never in
   the repo.
-* SealedSecrets from before this cluster (the `sealed-*.yaml` files in
-  `apps/postgres` and `apps/flight-school`) don't decrypt with any of them.
+* SealedSecrets from before this cluster (in `apps/postgres` and
+  `apps/flight-school`, deleted in #25) didn't decrypt with any of them.
 
 ### Back up
 
