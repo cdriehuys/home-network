@@ -43,7 +43,7 @@ module "k8s_server" {
   tags = ["k8s"]
 
   cpu_cores = 2
-  memory = 2048
+  memory = 4096
   disk_size = 40
   authorized_keys = [resource.tls_private_key.provisioning_key.public_key_openssh]
 
