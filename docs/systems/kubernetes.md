@@ -5,8 +5,8 @@ empty Proxmox host. Commands live in the [`justfile`](../../justfile) and the
 READMEs next to the code; this page links to them.
 
 * **What:** k3s on four VMs on the [Proxmox host](./proxmox.md). It runs the
-  apps in [`apps/`](../../apps/) through Argo CD. Some workloads are still on
-  Nomad (#28).
+  apps in [`apps/`](../../apps/) through Argo CD. Nothing runs on Nomad since
+  #31; Nomad itself is retired in #28.
 * **API:** `https://192.168.1.5:6443` (the server VM). Kubeconfig:
   `platform/.kubeconfig`, see [Kubeconfig](#kubeconfig).
 * **Ingress:** `*.proxy2.lan.qidux.com`, TLS from one wildcard certificate.

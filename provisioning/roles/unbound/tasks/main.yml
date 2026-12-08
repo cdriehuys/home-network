@@ -15,6 +15,14 @@
     - fetch-hosts-file-as-unbound-config.sh
     - update-unbound-block-list.sh
 
+- name: Remove default config files
+  become: true
+  ansible.builtin.file:
+    path: /etc/unbound/unbound.conf.d/resolvconf_resolvers.conf
+    state: absent
+  notify:
+    - Restart unbound
+
 - name: Upload config
   become: true
   ansible.builtin.template:

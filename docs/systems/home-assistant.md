@@ -51,8 +51,9 @@ moved from Nomad in #32.
   repo.
 * **Z-Wave JS integration** URL: `ws://zwave-js.home-assistant.svc.cluster.local:3000`.
 * **mm-controller:** the bedroom mirror `switch` and `rest_command` call
-  `mm-controller.proxy.lan.qidux.com`, which Traefik on Nomad serves until #31
-  replaces it.
+  `http://bedmirror.lan.qidux.com:8080` directly, over plain HTTP. The
+  controller runs on the mirror Pi
+  ([magic-mirror.yml](../../provisioning/magic-mirror.yml)).
 
 ## zwave-js
 

@@ -54,7 +54,34 @@
     - role: consul
       consul_mode: agent
     - consul-template
-    - role: unbound-consul
-      unbound_consul_services:
-        - name: traefik
-          domain: proxy.{{ local_domain }}
+
+  tasks:
+    # The proxy.lan.qidux.com zone came from Consul through consul-template.
+    # Traefik on Nomad is gone (#31), so remove the zone and its service. The
+    # Consul agent and consul-template go in #35.
+    - name: Stop and disable the unbound-consul service
+      become: true
+      ansible.builtin.systemd:
+        enabled: false
+        name: unbound-consul
+        state: stopped
+      failed_when: false
+
+    - name: Remove unbound-consul files
+      become: true
+      ansible.builtin.file:
+        path: "{{ item }}"
+        state: absent
+      loop:
+        - /etc/systemd/system/unbound-consul.service
+        - /etc/consul-template.d/unbound-consul.hcl
+        - /etc/unbound/unbound.conf.d/consul.conf
+      register: unbound_consul_removed
+
+    - name: Reload systemd and unbound
+      become: true
+      ansible.builtin.systemd:
+        daemon_reload: true
+        name: unbound
+        state: restarted
+      when: unbound_consul_removed.changed

@@ -12,10 +12,14 @@
     - role: magic-mirror-kiosk
       vars:
         magic_mirror_kiosk_url: https://magic-mirror.proxy2.lan.qidux.com
-    - role: consul-service-register
-      vars:
-        consul_service_name: magic-mirror-controller
-        consul_service_port: 8080
-        consul_service_hostname: mm-controller.proxy.lan.qidux.com
-        consul_service_checks:
-          - path: "/display-state"
+
+  tasks:
+    # Home Assistant calls the controller directly now (#31), so Traefik no
+    # longer needs to find it in Consul. The Consul agent goes in #35.
+    - name: Remove the controller's Consul service registration
+      become: true
+      ansible.builtin.file:
+        path: /etc/consul.d/svc-magic-mirror-controller.hcl
+        state: absent
+      notify:
+        - Reload Consul

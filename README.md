@@ -52,8 +52,8 @@ creation, and the typical provisioning process is much shorter.
 
 ### Nomad Cluster (2023-present)
 
-I'm slowly shifting workloads from Nomad to Kubernetes, but some tasks are
-still running on Nomad.
+Every workload has moved from Nomad to Kubernetes. The Nomad, Consul and Vault
+servers still run until they are decommissioned (#28).
 
 __Components:__
 * One Proxmox node

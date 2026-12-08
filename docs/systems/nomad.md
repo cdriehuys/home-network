@@ -6,14 +6,14 @@ aren't obvious from the code. All of it is being retired in favour of
 [ADR 0004](../decisions/0004-retire-nomad-before-green-cluster.md)). Commands
 live in the READMEs next to the code; this page links to them.
 
-* **What:** Nomad schedules Docker jobs on two compute VMs. Consul does service
-  discovery and feeds Traefik and the DNS Pis. Vault holds the secrets the jobs
-  read, and stores them in Consul.
+* **What:** Nomad schedules Docker jobs on two compute VMs. It runs none
+  since #31. Consul does service discovery. Vault holds secrets, stored in
+  Consul. Nothing reads them any more.
 * **UIs:** Nomad <http://nomad1.lan.qidux.com:4646>, Consul
   <http://consul1.lan.qidux.com:8500>, Vault <http://vault1.lan.qidux.com:8200>.
   No ACLs on Nomad or Consul. Everything is plain HTTP.
-* **Ingress:** `*.proxy.lan.qidux.com`, Traefik on Nomad. The Kubernetes
-  ingress is `*.proxy2`.
+* **Ingress:** none. Traefik on Nomad and `*.proxy.lan.qidux.com` were
+  retired in #31. The only ingress is the Kubernetes one, `*.proxy2`.
 * **Diagnostics:** `just nomad-report` collects the live facts on this page in
   one read-only run ([script](../../scripts/nomad-report.sh)). It reads Vault
   key names only if `VAULT_TOKEN` is set, and never reads values. Don't
@@ -22,9 +22,8 @@ live in the READMEs next to the code; this page links to them.
   ([consul.yml](../../provisioning/consul.yml),
   [vault.yml](../../provisioning/vault.yml),
   [nomad.yml](../../provisioning/nomad.yml),
-  [dns.yml](../../provisioning/dns.yml)). Jobs are in
-  [provisioning/files/nomad/](../../provisioning/files/nomad/) and are
-  submitted by hand (`nomad job run`). Vault setup is in [`vault/`](../../vault/README.md).
+  [dns.yml](../../provisioning/dns.yml)). The last job file was deleted in
+  #31. Vault setup is in [`vault/`](../../vault/README.md).
 
 ## Topology
 
@@ -35,8 +34,8 @@ live in the READMEs next to the code; this page links to them.
 | nomad1–3 | LXC 105–107 | Nomad servers (nomad1 leader, UI) and Consul agents | .228, .47, .198 |
 | nomadcompute1 | VM 109 (`nomad-compute-1`) | Nomad client, `meta.cluster=compute`, Docker. Z-Wave stick. | .64 |
 | nomadcompute2 | VM 108 (`nomad-compute-2`) | Nomad client, `meta.cluster=compute`, Docker | .203 |
-| ns1, ns2 | Raspberry Pis | DNS and Tailscale exit nodes. Consul agent (until #31). No Nomad client since #33. | .2, .3 |
-| bedmirror | Raspberry Pi | Magic Mirror kiosk. Consul agent only. | .200 |
+| ns1, ns2 | Raspberry Pis | DNS and Tailscale exit nodes. Consul agent and consul-template, unused since #31, until #35. No Nomad client since #33. | .2, .3 |
+| bedmirror | Raspberry Pi | Magic Mirror kiosk and `mm-controller`. Consul agent, unused since #31, until #35. | .200 |
 
 Sizes are in the [Proxmox guests table](./proxmox.md#guests). Proxmox names
 the compute VMs `nomad-compute-N`; Nomad and Consul call them `nomadcomputeN`.
@@ -55,22 +54,18 @@ being retired.
 
 ## Jobs
 
-Live on 2026-12-08. All are `service` jobs with Docker, constrained to
-`meta.cluster=compute`. Every hostname is under `proxy.lan.qidux.com`. Which
-data is backed up is in the [service inventory](../inventory/services.md).
+None. The last one, traefik, was stopped and purged in #31. Which data the
+old jobs left behind is in the [service inventory](../inventory/services.md).
 
-| Job | Runs (live image) | Placed on | Hostname | Vault paths | Data | Retired by |
-|-----|-------------------|-----------|----------|-------------|------|------------|
-| traefik | `traefik:v2.11.18` | nomadcompute1 (any compute node can run it) | ports 80, 443, 8080 on the host | `cloudflare` | `/nfs/nomad/traefik-certs/production` (ACME certs) | #31 |
+`mm-controller` on `bedmirror` used to be behind Traefik. Home Assistant now
+calls it directly at `http://bedmirror.lan.qidux.com:8080`
+([Home Assistant](./home-assistant.md)).
 
-`magic-mirror-controller` (`mm-controller`) is also behind Traefik, but it runs
-on `bedmirror` itself. Ansible registers it in Consul
-([magic-mirror.yml](../../provisioning/magic-mirror.yml)).
-
-home-assistant and zwave-js moved to Kubernetes in #32
-([Home Assistant](./home-assistant.md)). Their data is left in
-`/nfs/nomad/home-assistant` and `/nfs/nomad/zwave-js` as a pre-move copy, and
-their host volumes stay defined until #35 (see [Quirks](#quirks)).
+Left for #35: the `traefik-certs-*` host volumes in
+[nomad.yml](../../provisioning/nomad.yml), and Traefik's ACME certs in
+`/nfs/nomad/traefik-certs`. The home-assistant and zwave-js data in
+`/nfs/nomad/home-assistant` and `/nfs/nomad/zwave-js` is a pre-move copy from
+#32. Their host volumes also stay defined until #35 (see [Quirks](#quirks)).
 
 ## Storage
 
@@ -79,7 +74,7 @@ The compute clients mount two NFS exports from
 
 | Export | Mount | Holds |
 |--------|-------|-------|
-| `freenas.lan.qidux.com:/mnt/Primary/nomad` | `/nfs/nomad` | Most host volumes (see the Data column above) |
+| `freenas.lan.qidux.com:/mnt/Primary/nomad` | `/nfs/nomad` | Most host volumes (see [Jobs](#jobs)) |
 | `freenas.lan.qidux.com:/mnt/Primary/Media` | `/nfs/media` | Media |
 
 The mounts use `nofail` and automount. If the NAS is down, jobs start with an
@@ -99,7 +94,7 @@ Only the nightly Proxmox backup of the VM covers them
 
   | Path | What | Read by |
   |------|------|---------|
-  | `cloudflare` | DNS API token (ACME DNS-01) | traefik |
+  | `cloudflare` | DNS API token (ACME DNS-01) | Nothing. Traefik was retired in #31; cert-manager in k8s has its own copy |
   | `cloudflare/tunnels/home-assistant` | Tunnel token | Nothing. A SealedSecret in k8s since #32 |
   | `home/location` | Elevation, latitude, longitude | Nothing. Set in the HA UI since #32 |
   | `google/home-assistant` | Google Cloud project ID and service account JSON | Nothing. Google Assistant was dropped in #32 |
@@ -124,32 +119,21 @@ Only the nightly Proxmox backup of the VM covers them
 
 ## Hidden dependencies
 
-Things that break somewhere else when this stack changes. #31–#36 remove each
-one.
+Things that break somewhere else when this stack changes. #31 removed the
+Consul-fed DNS for `*.proxy.lan.qidux.com` and Traefik's need for Vault
+tokens and the Cloudflare token. What's left:
 
-1. **DNS for `*.proxy.lan.qidux.com` comes from Consul.** On the DNS Pis,
-   consul-template ([`unbound-consul`](../../provisioning/roles/unbound-consul/templates/unbound-consul.hcl))
-   writes the IPs of Consul's `traefik` service into unbound as a `redirect`
-   zone for `proxy.lan.qidux.com`. Today that answer is only nomadcompute1
-   (.64). If Consul is down, the record goes stale. If Traefik is stopped, the
-   zone has no answers. If Traefik moves to the other node, the IP changes. #31
-   replaces it.
-2. **Traefik needs a Vault token that expires.** The Nomad servers'
-   token is periodic with a 72h period. Nomad renews it while it can reach
-   Vault. If Vault is unreachable or sealed for more than 72h, the token
-   expires and can't be renewed. Running tasks keep going, but any job that
-   reads secrets (traefik) fails to start or
-   restart. To fix it, follow
-   [Renewing the Nomad token](../../vault/README.md#renewing-the-nomad-token).
-3. **Vault is sealed after every restart,** including a Proxmox host reboot.
+1. **Vault is sealed after every restart,** including a Proxmox host reboot.
    The owner unseals both vault1 and vault2 by hand with the key from their
-   password manager. Until then, no job can read secrets, and the 72h clock in
-   2 is running.
-4. **Vault's data lives in Consul.** Losing the three Consul LXCs loses every
+   password manager. No job reads secrets any more, so a sealed Vault breaks
+   nothing until #34 moves them.
+2. **Vault's data lives in Consul.** Losing the three Consul LXCs loses every
    secret. They are covered only by the nightly Proxmox backup.
-5. **Every Traefik certificate needs the Cloudflare token in Vault.** ACME
-   DNS-01 runs inside the traefik job. The certs persist on NFS, so this only
-   matters when a renewal is due or the volume is lost.
+3. **The devcontainer and unbound still resolve `*.service.consul`.** The Pis
+   forward the `consul` zone to their local agent
+   ([unbound.conf](../../provisioning/roles/unbound/templates/unbound.conf)),
+   and the devcontainer points the Nomad, Consul and Vault CLIs at
+   `*.service.consul`. #35 removes both.
 
 ## Quirks
 
@@ -174,11 +158,6 @@ one.
   but the node goes `down`. On 2026-12-08 this hit nomadcompute2 after #36. The
   fix was recreating the three directories above, empty. Before deleting a
   volume's data, remove its `host_volume` first.
-* **Traefik's dashboard is open** on port 8080 of nomadcompute1
-  (`api.insecure: true`).
 * **`cloudflared:latest`** isn't pinned, so a restart can change its version.
 * **Throwaway LXC root password** (`abcde`) in the playbooks. It's only used to
   bootstrap the `ansible` user; `ssh-harden` then turns off password login.
-* **Jobs aren't deployed by any automation.** Ansible provisions the hosts,
-  but someone ran `nomad job run` by hand, so the files drift (see
-  [Jobs](#jobs)).

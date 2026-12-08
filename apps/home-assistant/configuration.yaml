@@ -19,13 +19,13 @@ automation: !include automations.yaml
 script: !include scripts.yaml
 scene: !include scenes.yaml
 
-# The bedroom mirror's controller runs on the mirror itself (bedmirror). Its
-# hostname is served by Traefik on Nomad until #31 replaces it.
+# The bedroom mirror's controller runs on the mirror itself (bedmirror). HA
+# calls it directly over plain HTTP on the LAN: no proxy in front of it (#31).
 switch:
   - name: Bedroom Mirror Display
     unique_id: bedroom_mirror_display
     platform: rest
-    resource: https://mm-controller.proxy.lan.qidux.com/display-state
+    resource: http://bedmirror.lan.qidux.com:8080/display-state
     method: put
     body_on: '{"on": true}'
     body_off: '{"on": false}'
@@ -33,5 +33,5 @@ switch:
 
 rest_command:
   magic_mirror_refresh:
-    url: https://mm-controller.proxy.lan.qidux.com/refresh
+    url: http://bedmirror.lan.qidux.com:8080/refresh
     method: post
