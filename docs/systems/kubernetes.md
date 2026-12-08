@@ -20,7 +20,7 @@ READMEs next to the code; this page links to them.
 | Layer | Directory | Makes | Workspace |
 |-------|-----------|-------|-----------|
 | Metal | [`metal/`](../../metal/) | VMs (Terraform), k3s (Ansible) | tagged `homelab` |
-| Platform | [`platform/`](../../platform/) | Cilium, Argo CD, cert-manager, reflector, NFS volumes | `homelab-platform` |
+| Platform | [`platform/`](../../platform/) | Cilium, Argo CD, cert-manager, reflector, SMB CSI driver, NFS volumes | `homelab-platform` |
 | Apps | [`apps/`](../../apps/) | One Argo CD Application per app | `homelab-apps` |
 
 ## Topology
@@ -60,9 +60,11 @@ there is no HA: one control-plane node, one disk.
 | reflector | v9.1.37 | [platform/cert-manager.tf](../../platform/cert-manager.tf) | Copies `default/lan-wildcard-tls` into other namespaces. Today only `argocd` asks for it in platform/; app namespaces do it in their manifests. |
 | sealed-secrets | chart 2.17.0 | Argo CD app [apps/sealed-secrets](../../apps/sealed-secrets/) | Controller `sealed-secrets` in `kube-system`, not the chart's usual `sealed-secrets-controller`, so `kubeseal` needs `--controller-name sealed-secrets`. Chart repo is `https://bitnami.github.io/sealed-secrets`; the old `bitnami-labs` URL returns 404. Key renewal is off; the keys are backed up ([Sealing keys](#sealing-keys)). |
 | Traefik | 2.11.10 (chart 27.0.201+up27.0.2) | k3s built-in | The only IngressClass. servicelb exposes ports 80 and 443 on all four node IPs (.5–.8). |
+| csi-driver-smb | chart 1.20.4 | [platform/storage.tf](../../platform/storage.tf) | Namespace `kube-system`: one controller, plus a node pod on every node. Static PVs only, no StorageClass. See [SMB shares](#smb-shares). |
 | Local storage | k3s built-in | k3s | `local-path` StorageClass. See [Storage](#storage). |
 
-All Helm releases match the pins above and were installed on 2025-10-28.
+All Helm releases match the pins above. csi-driver-smb was installed on
+2026-12-08; the others on 2025-10-28.
 Argo CD's app version is v2.12.4.
 
 ## Apps
@@ -122,6 +124,34 @@ node. Their only backup is the nightly Proxmox backup of the whole VM
 | prowlarr config | `k8s-agent-2` | 256 Mi |
 | radarr config | `k8s-agent-3` | 256 Mi |
 | prometheus data | `k8s-agent-3` | 5 Gi |
+
+### SMB shares
+
+Use these for NAS shares that need a username and password. csi-driver-smb
+mounts an existing share as a static PV. The PV, the PVC and the credentials
+go in the app's directory under `apps/`, not in `platform/`:
+
+- A SealedSecret with `username` and `password` keys, named in the PV's
+  `csi.nodeStageSecretRef`.
+- A PV with `csi.driver: smb.csi.k8s.io`,
+  `volumeAttributes.source: //freenas.lan.qidux.com/<share>`, and a
+  `volumeHandle` that no other PV uses (for example
+  `freenas.lan.qidux.com/<share>##`). Set `storageClassName: ""` and the
+  `mountOptions` the app needs (for example `dir_mode`, `file_mode`, `uid`,
+  `gid`, `vers=3.0`).
+- A PVC that binds to it with `volumeName`.
+
+The share's name must not match the SMB username. The NAS has a `[homes]`
+share, so a share named after the user who connects resolves to that user's
+home directory instead, and the mount fails with `mount error(2): No such
+file or directory`.
+
+The nodes don't need `cifs-utils`: the driver's node pod runs `mount.cifs`
+itself, and the Debian 12 kernel has the `cifs` module.
+
+Live (2026-12-08): a test pod mounted a temporary credentialed share, wrote
+and read a file, then read it again after moving from `k8s-agent-3` to
+`k8s-server`. The test share, user and PV were then removed.
 
 ## Bootstrap from zero
 

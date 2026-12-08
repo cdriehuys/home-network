@@ -46,7 +46,7 @@ resource "kubernetes_namespace" "media" {
 
 resource "kubernetes_persistent_volume_claim" "nfs_media_backups" {
   metadata {
-    name = "nfs-media-backups"
+    name      = "nfs-media-backups"
     namespace = kubernetes_namespace.media.metadata[0].name
   }
 
@@ -65,7 +65,7 @@ resource "kubernetes_persistent_volume_claim" "nfs_media_backups" {
 
 resource "kubernetes_persistent_volume_claim" "nfs_media" {
   metadata {
-    name = "nfs-media"
+    name      = "nfs-media"
     namespace = kubernetes_namespace.media.metadata[0].name
   }
 
@@ -80,4 +80,15 @@ resource "kubernetes_persistent_volume_claim" "nfs_media" {
       }
     }
   }
+}
+
+# Mounts credentialed SMB shares as static PVs. Volumes and their credentials
+# live with the workloads that use them; this only installs the driver.
+resource "helm_release" "csi_driver_smb" {
+  depends_on = [helm_release.cilium]
+  name       = "csi-driver-smb"
+  repository = "https://raw.githubusercontent.com/kubernetes-csi/csi-driver-smb/master/charts"
+  chart      = "csi-driver-smb"
+  version    = "1.20.4"
+  namespace  = "kube-system"
 }
