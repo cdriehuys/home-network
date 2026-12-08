@@ -105,11 +105,11 @@ The `pve` volume group has 16 GB unallocated. Swap is an 8 GB LV.
 |----|------|------|------|-----|------|---------|-------|
 | 100, 112 | `debian-12.7.0-…-2025-10-28T…` | VM template | 2 | 2 GB | 10 GB | Packer | Terraform clones the newest by name (112). 100 is stale. |
 | 101 | Plex | VM | 4 | 4 GB | 32 GB | Hand (2023, Debian 11 ISO) | GTX 980 Ti passthrough. Ansible adoption is #1. |
-| 102–104 | consul1–3 | LXC | 1 | 512 MB | 8 GB | [Ansible](../../provisioning/consul.yml) | Retiring (#28) |
-| 105–107 | nomad1–3 | LXC | 1 | 512 MB | 8 GB | [Ansible](../../provisioning/nomad.yml) | Retiring (#28) |
-| 108 | nomad-compute-2 | VM | 2 | 4 GB | 32 GB | Hand (2023) | Retiring (#28). Also runs jobs not in this repo. |
-| 109 | nomad-compute-1 | VM | 2 | 4 GB | 32 GB | Hand (2023) | Z-Wave stick passthrough. Retiring (#28, #32). Also runs jobs not in this repo. |
-| 110–111 | vault1–2 | LXC | 1 | 512 MB | 8 GB | [Ansible](../../provisioning/vault.yml) | Retiring (#28) |
+| 102–104 | consul1–3 | LXC | 1 | 512 MB | 8 GB | [Ansible](../../provisioning/consul.yml) | [Consul](./nomad.md). Retiring (#28) |
+| 105–107 | nomad1–3 | LXC | 1 | 512 MB | 8 GB | [Ansible](../../provisioning/nomad.yml) | [Nomad](./nomad.md). Retiring (#28) |
+| 108 | nomad-compute-2 | VM | 2 | 4 GB | 32 GB | Hand (2023) | [Nomad](./nomad.md) client. Retiring (#28). Also runs jobs not in this repo. |
+| 109 | nomad-compute-1 | VM | 2 | 4 GB | 32 GB | Hand (2023) | [Nomad](./nomad.md) client. Z-Wave stick passthrough. Retiring (#28, #32). Also runs jobs not in this repo. |
+| 110–111 | vault1–2 | LXC | 1 | 512 MB | 8 GB | [Ansible](../../provisioning/vault.yml) | [Vault](./nomad.md#vault). Retiring (#28) |
 | 113 | k8s-agent-1 | VM | 2 | 4 GB | 30 GB | Terraform | .6 |
 | 114 | k8s-server | VM | 2 | 4 GB | 40 GB | Terraform | .5. Was 2 GB until 2026-12-07 ([why](./kubernetes.md#quirks)). |
 | 115 | k8s-agent-3 | VM | 2 | 4 GB | 30 GB | Terraform | .8 |
