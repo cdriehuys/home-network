@@ -17,7 +17,8 @@ This repo is public. Never commit secrets, purchase details, or personal informa
 Planned work is tracked as issues in milestones (`M0`–`M3`). Large concerns are
 epics, labeled `epic`. The relations should show what can be picked up now.
 
-- **Parent:** add every new issue as a sub-issue of its epic:
+- **Parent:** epics group related work, but an issue doesn't need one. When a
+  new issue belongs to an existing epic, add it as a sub-issue:
   `gh api -X POST repos/{owner}/{repo}/issues/<parent>/sub_issues -F sub_issue_id=<child id>`.
   This takes the issue's numeric `id` (`gh api repos/{owner}/{repo}/issues/<n> --jq .id`),
   not its number.
