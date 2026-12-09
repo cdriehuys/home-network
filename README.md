@@ -9,9 +9,21 @@ the setup.
 
 ## Layout
 
-The Kubernetes cluster is built in three layers. Each one is its own
-Terraform root and has a `just` recipe of the same name. Run them in order:
-each layer needs the one before it.
+Infrastructure is managed in three layers:
+
+1. **Metal:** The metal layer deals with getting hardware from its initial state
+   to a consistent baseline. Aspects like security hardening or setting up a
+   standard provisioning account.
+2. **Platform:** The platform layer deals with transforming bespoke machines
+   into a Platform-as-a-Service (PaaS) layer that applications can be built on
+   without worrying too much about the underlying hardware.
+3. **Apps:** These are the functional workloads that I actually want to run. In
+   an ideal world, this layer is completely abstracted from the hardware and
+   could run just as well on an AWS-managed Kubernetes cluster as it does in my
+   homelab environment.
+
+The infrastructure is provisioned layer by layer. Each one is its own Terraform
+root and has a `just` recipe of the same name. Run them in order. Each layer needs the one before it.
 
 1. **Metal** (`just metal`): Packer builds a Debian VM template on the
    Proxmox host. Terraform clones it into the k3s server and agent VMs, then
