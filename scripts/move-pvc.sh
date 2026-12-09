@@ -58,12 +58,18 @@ old_pv="$(k get pvc "$old" -o jsonpath='{.spec.volumeName}')"
 old_sc="$(k get pvc "$old" -o jsonpath='{.spec.storageClassName}')"
 selector="$(k get deploy "$deploy" -o json \
   | jq -r '.spec.selector.matchLabels | to_entries | map("\(.key)=\(.value)") | join(",")')"
+# Without the right app, auto-sync stays on and self-heal restarts the app
+# during the copy.
+if ! automated="$(kubectl -n argocd get application "$app" -o jsonpath='{.spec.syncPolicy.automated}')"; then
+  echo "No Argo CD app $app. Pass the app that deploys $deploy as the last argument." >&2
+  exit 2
+fi
 echo "Old: $ns/$old ($old_sc, PV $old_pv). New: $ns/$new (proxmox, $size)."
 echo "App: Deployment $deploy (pods $selector), Argo CD app $app."
 confirm "Stop $deploy and copy its volume?"
 
-# 1. Auto-sync off. `just apps` turns it back on.
-if [[ "$(kubectl -n argocd get application "$app" -o jsonpath='{.spec.syncPolicy.automated}')" != "" ]]; then
+# 1. Auto-sync off. The runbook turns it back on.
+if [[ -n "$automated" ]]; then
   echo "Turning off auto-sync for Argo CD app $app"
   kubectl -n argocd patch application "$app" --type json \
     -p '[{"op":"remove","path":"/spec/syncPolicy/automated"}]'
