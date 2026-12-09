@@ -37,18 +37,23 @@ moved from Nomad in #32.
 | Tunnel token | SealedSecret `cloudflared-token` (`TUNNEL_TOKEN`) |
 
 * **Config split** ([ADR 0005](../decisions/0005-home-assistant-config.md)):
-  * In YAML: only `http`, `default_config`, the editor includes, the REST
-    `switch` and `rest_command`.
+  * In YAML: only `default_config`, the editor includes, the REST `switch`
+    and `rest_command`.
   * In the UI: location, units, time zone, currency and the
-    internal/external URLs (Settings → System → General and Network).
+    internal/external URLs (Settings → System → General and Network), and
+    the HTTP settings, including the proxies below. HA moved `http` out of
+    YAML on its first start on 2026.12 (#44).
   * Check YAML changes before pushing with `just ha-check-config`. It runs
     the deployed HA version in a throwaway pod.
 * **Network:** pod network, no `hostNetwork`. Integrations that need mDNS or
   multicast discovery (Cast, HomeKit and similar) don't discover devices. None
   are in use.
-* **Proxies:** `trusted_proxies` lists `10.0.0.0/8` (Cilium's pod CIDR, where
-  Traefik comes from) and localhost (cloudflared). An `untrusted proxy` line
-  in the HA log means that range has changed.
+* **Proxies:** `use_x_forwarded_for` is on, and `trusted_proxies` lists
+  `10.0.0.0/8` (Cilium's pod CIDR, where Traefik comes from) and localhost
+  (cloudflared). They're stored in `.storage/http` on the config volume, not
+  in git, so a fresh config volume rejects proxied requests until they're set
+  again. An `untrusted proxy` line in the HA log means that range has
+  changed.
 * **Tunnel:** cloudflared runs in the HA pod. The tunnel's origin,
   `http://localhost:8123`, is set in the Cloudflare dashboard, not in this
   repo.
