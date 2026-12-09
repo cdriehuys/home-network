@@ -2,6 +2,8 @@
 
 **Date:** 2026-12-07
 
+**Superseded by:** [ADR 0008](./0008-runbooks-for-tasks.md), for runbook scope.
+
 ## Context
 
 Docs were spread across the root README and per-directory READMEs, and there

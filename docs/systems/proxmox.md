@@ -17,9 +17,9 @@ code; this page links to them.
 
 | Part | What | Notes |
 |------|------|-------|
-| Board | Gigabyte Z170XP-SLI | 4 DDR4 slots |
+| Board | Gigabyte Z170XP-SLI | 4 DDR4 slots, 64 GB max |
 | CPU | Intel i7-6700K, 4 cores / 8 threads | VT-x, VT-d, AES-NI, SSE4.2 (needed for the `x86-64-v2-AES` CPU type) |
-| RAM | 32 GB | Nearly all allocated, see [capacity](#capacity) |
+| RAM | 32 GB: 2 × 16 GB DDR4-3600, in `ChannelA-DIMM1` and `ChannelB-DIMM1` | Two slots free. Nearly all allocated, see [capacity](#capacity). |
 | Disk | One Samsung 970 EVO 500 GB NVMe | Holds the OS and every guest disk. **No redundancy.** |
 | NIC | Onboard Intel (`enp0s31f6`) | Only bridge port of `vmbr0` |
 | GPU | Intel HD 530 (onboard) | Used by the host console |

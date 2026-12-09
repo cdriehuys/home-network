@@ -2,6 +2,8 @@
 
 **Date:** 2026-12-07
 
+**Superseded by:** [ADR 0009](./0009-rebuildable-before-blue-green.md), for building the green cluster. Retiring Nomad first still stands.
+
 ## Context
 
 The plan was to build a new k3s cluster next to the current one (blue/green),
