@@ -10,9 +10,8 @@ Kubernetes VMs are provisioned from [`metal/`](../metal/).
 * __Magic Mirror:__ the `bedmirror` kiosk and its controller
   ([magic-mirror.yml](./magic-mirror.yml))
 
-Nomad, Consul and Vault were decommissioned in #35.
-[tasks/remove-consul.yml](./tasks/remove-consul.yml) removes what they left on
-the Pis.
+Both playbooks also run [tasks/remove-consul.yml](./tasks/remove-consul.yml),
+a one-time cleanup of Consul files on the Pis. Delete it once no host has them.
 
 ## Run It
 

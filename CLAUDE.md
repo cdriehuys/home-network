@@ -35,3 +35,8 @@ epics, labeled `epic`. The relations should show what can be picked up now.
 Start at [docs/README.md](docs/README.md). Follow
 [ADR 0001](docs/decisions/0001-documentation-structure.md): one runbook per alert,
 facts about each system go in `docs/systems/`, and choices go in numbered decision records.
+
+Follow [ADR 0006](docs/decisions/0006-reference-docs-describe-the-present.md):
+reference docs describe how things are now. Don't write about what was removed,
+replaced or renamed ("Nomad is gone", "was 2 GB until …"): git history has that.
+Incident and failure logs that are read together for patterns stay.

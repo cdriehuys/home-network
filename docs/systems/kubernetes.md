@@ -5,8 +5,7 @@ empty Proxmox host. Commands live in the [`justfile`](../../justfile) and the
 READMEs next to the code; this page links to them.
 
 * **What:** k3s on four VMs on the [Proxmox host](./proxmox.md). It runs the
-  apps in [`apps/`](../../apps/) through Argo CD. It is the only platform:
-  Nomad was decommissioned in #35.
+  apps in [`apps/`](../../apps/) through Argo CD.
 * **API:** `https://192.168.1.5:6443` (the server VM). Kubeconfig:
   `platform/.kubeconfig`, see [Kubeconfig](#kubeconfig).
 * **Ingress:** `*.proxy2.lan.qidux.com`, TLS from one wildcard certificate.
@@ -47,8 +46,6 @@ there is no HA: one control-plane node, one disk.
   Ansible also installs `nfs-common` and node_exporter ([site.yml](../../metal/site.yml)).
 * **Live (2026-12-08):** all four nodes `Ready` on `v1.32.1+k3s1`, kernel
   6.1.0-40, containerd 1.7.23-k3s2. Built 2025-10-28.
-* **Server RAM** was 2 GB until 2026-12-07, when k3s ran out of memory on
-  restart. It's now 4 GB.
 
 ## Platform components
 
@@ -58,7 +55,7 @@ there is no HA: one control-plane node, one disk.
 | Argo CD | chart `argo-cd` 7.6.9 | [platform/main.tf](../../platform/main.tf) | Namespace `argocd`. Server runs `--insecure`; TLS ends at the ingress. Local account `provisioner` (API key + login, `role:admin`) is what `apps/` uses. |
 | cert-manager | v1.17.2 | [platform/cert-manager.tf](../../platform/cert-manager.tf) | ClusterIssuers `letsencrypt-production` and `letsencrypt-staging`, Cloudflare DNS-01. Issues `lan-wildcard-tls` in `default` for `proxy2.lan.qidux.com` and `*.proxy2.lan.qidux.com`. |
 | reflector | v9.1.37 | [platform/cert-manager.tf](../../platform/cert-manager.tf) | Copies `default/lan-wildcard-tls` into other namespaces. Today only `argocd` asks for it in platform/; app namespaces do it in their manifests. |
-| sealed-secrets | chart 2.17.0 | Argo CD app [apps/sealed-secrets](../../apps/sealed-secrets/) | Controller `sealed-secrets` in `kube-system`, not the chart's usual `sealed-secrets-controller`, so `kubeseal` needs `--controller-name sealed-secrets`. Chart repo is `https://bitnami.github.io/sealed-secrets`; the old `bitnami-labs` URL returns 404. Key renewal is off; the keys are backed up ([Sealing keys](#sealing-keys)). |
+| sealed-secrets | chart 2.17.0 | Argo CD app [apps/sealed-secrets](../../apps/sealed-secrets/) | Controller `sealed-secrets` in `kube-system`, not the chart's usual `sealed-secrets-controller`, so `kubeseal` needs `--controller-name sealed-secrets`. Chart repo is `https://bitnami.github.io/sealed-secrets`. Key renewal is off; the keys are backed up ([Sealing keys](#sealing-keys)). |
 | Traefik | 2.11.10 (chart 27.0.201+up27.0.2) | k3s built-in | The only IngressClass. servicelb exposes ports 80 and 443 on all four node IPs (.5–.8). |
 | csi-driver-smb | chart 1.20.4 | [platform/storage.tf](../../platform/storage.tf) | Namespace `kube-system`: one controller, plus a node pod on every node. Static PVs only, no StorageClass. See [SMB shares](#smb-shares). |
 | Local storage | k3s built-in | k3s | `local-path` StorageClass. See [Storage](#storage). |
@@ -92,13 +89,6 @@ private apps from a private repository, which holds its own Application,
 repository credential and README, so `argocd app list` shows one more app than
 `vars.tf`. Their storage is in the tables below, without names. Their SMB
 share follows [SMB shares](#smb-shares).
-
-On 2026-12-08 every app was `Synced` and `Healthy` except:
-
-* **prometheus:** `Progressing`. It had been crash-looping for 142 days (over
-  40,000 restarts) because `prometheus.yml` was missing. Dropped in #25.
-* **sealed-secrets:** sync `Unknown`, because its chart repository had moved
-  (see the platform table). Fixed in #40.
 
 ## Storage
 
@@ -156,7 +146,7 @@ itself, and the Debian 12 kernel has the `cifs` module.
 
 Live (2026-12-08): a test pod mounted a temporary credentialed share, wrote
 and read a file, then read it again after moving from `k8s-agent-3` to
-`k8s-server`. The test share, user and PV were then removed.
+`k8s-server`.
 
 ## Bootstrap from zero
 
@@ -226,14 +216,12 @@ are manual. Epic #19 removes them; each one links its issue.
 ## Sealing keys
 
 * The controller's keys are `kubernetes.io/tls` secrets in `kube-system`
-  labelled `sealedsecrets.bitnami.com/sealed-secrets-key`. There are 14,
-  one per 30 days until renewal was turned off on 2026-12-08
-  (`keyrenewperiod: "0"` in [values.yaml](../../apps/sealed-secrets/values.yaml)).
+  labelled `sealedsecrets.bitnami.com/sealed-secrets-key`. There are 14.
+  Renewal is off (`keyrenewperiod: "0"` in
+  [values.yaml](../../apps/sealed-secrets/values.yaml)), so no new ones appear.
 * **Backup:** all 14 in one file, `sealed-secrets-keys.json`, attached to the
   "Homelab sealed-secrets keys" entry in the owner's password manager. Never in
   the repo.
-* SealedSecrets from before this cluster (in `apps/postgres` and
-  `apps/flight-school`, deleted in #25) didn't decrypt with any of them.
 
 ### Back up
 
@@ -353,7 +341,8 @@ restart the server with the new token before step 2, it won't start.
   doesn't shrink without a `VACUUM` while k3s is stopped. Why compaction fell
   behind is unknown.
 * **The server runs workloads,** including sabnzbd, whose config volume is
-  pinned there. At 2 GB of RAM this left too little for k3s itself.
+  pinned there. That's why it has 4 GB of RAM: with 2 GB, k3s ran out of
+  memory on restart.
 * **cilium-operator has restarted about 6,500 times,** likely from losing its
   leader lease while the API was slow. It was stable after the restart.
 * **Workstation `kubectl` is v1.20,** 12 minor versions behind the server.

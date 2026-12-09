@@ -1,8 +1,7 @@
 # Home Assistant and Z-Wave
 
 Reference facts for Home Assistant (HA) and zwave-js-ui on the
-[Kubernetes cluster](./kubernetes.md), and how to move the Z-Wave stick. They
-moved from Nomad in #32.
+[Kubernetes cluster](./kubernetes.md), and how to move the Z-Wave stick.
 
 * **What:** two Argo CD apps in namespace `home-assistant`:
   [apps/home-assistant](../../apps/home-assistant/) (HA plus a cloudflared
@@ -21,7 +20,7 @@ moved from Nomad in #32.
   | cloudflared | `cloudflared:2026.12.0` |
   | zwave-js | `zwave-js-ui:11.27.3` |
 
-  Upgraded in #44. Upgrade zwave-js-ui first: HA's Z-Wave JS integration
+  Upgrade zwave-js-ui first: HA's Z-Wave JS integration
   requires a minimum zwave-js-server version, and the HA release notes list
   the zwave-js-ui version that meets it.
 * **Pinned node:** `k8s-agent-1`. This is the cluster's only deliberate pin.
@@ -41,8 +40,7 @@ moved from Nomad in #32.
     and `rest_command`.
   * In the UI: location, units, time zone, currency and the
     internal/external URLs (Settings → System → General and Network), and
-    the HTTP settings, including the proxies below. HA moved `http` out of
-    YAML on its first start on 2026.12 (#44).
+    the HTTP settings, including the proxies below.
   * Check YAML changes before pushing with `just ha-check-config`. It runs
     the deployed HA version in a throwaway pod.
 * **Network:** pod network, no `hostNetwork`. Integrations that need mDNS or
@@ -93,8 +91,8 @@ The stick is a Silicon Labs CP2102N (`10c4:ea60`) on the
   `ls -l /dev/serial/by-id/`. Look for
   `usb-Silicon_Labs_CP2102N_…-if00-port0`. The name comes from the stick's
   serial number, so it's the same on any VM.
-* **One VM at a time:** a VM that isn't managed by Terraform (for example a
-  rebuilt VM 109) must not also have the stick. Check with
+* **One VM at a time:** a VM that isn't managed by Terraform (for example one
+  restored from a backup) must not also have the stick. Check with
   `qm config <id> | grep usb`.
 
 ## Pinning

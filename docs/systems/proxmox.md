@@ -5,7 +5,7 @@ Reference facts for the Proxmox host, and what has to exist before the code in
 code; this page links to them.
 
 * **Host:** `pve.lan.qidux.com` (192.168.1.63, static), node name `pve`
-* **OS:** Proxmox VE 8.3 (kernel 6.8), upgraded in place from PVE 7
+* **OS:** Proxmox VE 8.3 (kernel 6.8)
 * **UI/API:** <https://pve.lan.qidux.com:8006>. SSH as `root`.
 * **Diagnostics:** `just pve-report` collects everything on this page in one
   read-only run ([script](../../scripts/proxmox-host-report.sh)). The output
@@ -98,14 +98,13 @@ The `pve` volume group has 16 GB unallocated. Swap is an 8 GB LV.
 | 100, 112 | `debian-12.7.0-…-2025-10-28T…` | VM template | 2 | 2 GB | 10 GB | Packer | Terraform clones the newest by name (112). 100 is stale. |
 | 101 | Plex | VM | 4 | 4 GB | 32 GB | Hand (2023, Debian 11 ISO) | GTX 980 Ti passthrough. Ansible adoption is #1. |
 | 113 | k8s-agent-1 | VM | 2 | 4 GB | 30 GB | Terraform | .6. Z-Wave stick passthrough (`zwave_vm` in [metal/vars.tf](../../metal/vars.tf)). |
-| 114 | k8s-server | VM | 2 | 4 GB | 40 GB | Terraform | .5. Was 2 GB until 2026-12-07 ([why](./kubernetes.md#quirks)). |
+| 114 | k8s-server | VM | 2 | 4 GB | 40 GB | Terraform | .5. Needs 4 GB ([why](./kubernetes.md#quirks)). |
 | 115 | k8s-agent-3 | VM | 2 | 4 GB | 30 GB | Terraform | .8 |
 | 116 | k8s-agent-2 | VM | 2 | 4 GB | 30 GB | Terraform | .7 |
 
-All guests start on boot. IDs 102–111 were the Nomad, Consul and Vault
-guests (eight LXCs and the two `nomad-compute` VMs), destroyed in #35. Their
-last backups, from 2026-12-08, stay on `nas`: the backup job doesn't prune
-guests that no longer exist.
+All guests start on boot. `nas` also holds backups, from 2026-12-08, of IDs
+102–111, guests that don't exist on the host. The backup job doesn't prune
+them; delete them by hand when they aren't wanted.
 
 ### Capacity
 
@@ -115,12 +114,8 @@ guests that no longer exist.
 | Allocated now (2026-12-08) | 12 | 20 GB | 182 GB, 37% of the pool used |
 | One more k3s cluster (#19) | +8 | +16 GB | +130 GB |
 
-**RAM is the limit.** On 2026-12-07 the host was using 5 GB of swap, so it
-couldn't hold a second cluster as well. Retiring Nomad (#28, #35) freed 12 GB
-(the two nomad-compute VMs and eight LXCs), which makes room for the green
-cluster ([ADR 0004](../decisions/0004-retire-nomad-before-green-cluster.md)).
-Right after, the host had 11 GB available and 2.3 GB of swap still in use.
-With the green cluster added, 36 GB is allocated on a 32 GB host (Plex
+**RAM is the limit.** On 2026-12-08 the host had 11 GB available and 2.3 GB
+of swap in use. With the green cluster added, 36 GB is allocated on a 32 GB host (Plex
 included). Both clusters can run side by side only briefly, until the cutover
 deletes the old one (#27).
 If more room is needed later, the board has 4 DDR4 slots. vCPU overcommit is
@@ -172,5 +167,3 @@ Run it with `just create-vm-template`, then `just metal`.
   Only the ACME certificate (`pveproxy-ssl.pem`) is served.
 * **PVE 8 is the old release.** PVE 9 is current. TODO: check the PVE 8 end of
   life date and plan the upgrade.
-* The LXC playbooks set a throwaway root password (`abcde`). It's only used to
-  bootstrap the `ansible` user, and SSH password login is then turned off.

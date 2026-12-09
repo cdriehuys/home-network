@@ -42,7 +42,7 @@ Live on 2026-12-08:
 
 | Share (dataset) | Clients | Maproot | Hosts | Permissions | Covers |
 |-----------------|---------|---------|-------|-------------|--------|
-| `/mnt/Primary/applications` | k8s nodes | `root:wheel` | 192.168.1.5–.8 | 755, owned by root, no ACL | The private apps' data. `registry/` is left from the registry dropped in #25. |
+| `/mnt/Primary/applications` | k8s nodes | `root:wheel` | 192.168.1.5–.8 | 755, owned by root, no ACL | The private apps' data. `registry/` is unused. |
 | `/mnt/Primary/backups` | k8s nodes | none (root squashed) | any | 777 with ACL | `media-downloaders/`, the *arr apps' scheduled backups |
 | `/mnt/Primary/backups/proxmox` | Proxmox host | none (root squashed) | any | 777 with ACL. Files are written as uid 65534. | [Proxmox backups](./proxmox.md#backups) |
 | `/mnt/Primary/Media` | k8s nodes | `root` | any | 777 with ACL | Media for sonarr, radarr and sabnzbd |
@@ -51,11 +51,11 @@ All are read-write, Mapall empty, and enabled.
 
 **What a client needs:** a client that writes as root needs either Maproot
 `root` or a directory it can write to as the squashed user (777, as on
-`backups`). `applications` has no ACL and is 755. It got Maproot `root` for
-the registry, which ran as root: without it, pushes failed with
-`mkdir … permission denied` while pulls still worked (#29). The registry is
-gone (#25); check what the private apps need before removing it. Give Maproot
-`root` only to the hosts that need it: it gives them root on the dataset.
+`backups`). Without either, writes fail with `mkdir … permission denied`
+while reads still work. `applications` has no ACL, is 755 and has Maproot
+`root`. Nothing is known to write to it as root; check what the private apps
+need before removing it. Give Maproot `root` only to the hosts that need it:
+it gives them root on the dataset.
 
 **Open to the whole LAN:** `Media` has Maproot `root` and no host limit, so
 any machine on the LAN can mount it with root on the data. The

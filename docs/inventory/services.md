@@ -4,8 +4,8 @@ Every service in the homelab: where it runs, where its data lives, and whether
 that data is backed up. The [systems pages](../systems/) have the details;
 this page is the one table to check before moving or dropping anything.
 
-* **Checked:** 2026-12-08, against Argo CD, `kubectl get pvc -A`,
-  `nomad job status` and the TrueNAS Cloud Sync task. Re-check with
+* **Checked:** 2026-12-08, against Argo CD, `kubectl get pvc -A` and the
+  TrueNAS Cloud Sync task. Re-check with
   `just k8s-report` and `just pve-report`.
 * **Included:** anything that serves people or holds state that would hurt to
   lose. Stateless platform pieces (Cilium, cert-manager, reflector, the k3s
@@ -23,7 +23,7 @@ this page is the one table to check before moving or dropping anything.
 
 ## Inventory
 
-| Service | Platform | Namespace, job or host | Data | Backed up | Status |
+| Service | Platform | Namespace or host | Data | Backed up | Status |
 |---------|----------|------------------------|------|-----------|--------|
 | sonarr | k8s | `media` | Config: `local-path` on `k8s-agent-1`. Media: NFS `/mnt/Primary/Media`. | Config: B2, from the app's built-in backup job; also Proxmox nightly. Media: No. | Config moves to new storage (#18) |
 | radarr | k8s | `media` | Config: `local-path` on `k8s-agent-3`. Media: NFS `/mnt/Primary/Media`. | Config: B2, from the app's built-in backup job; also Proxmox nightly. Media: No. | Config moves to new storage (#18) |
@@ -32,25 +32,15 @@ this page is the one table to check before moving or dropping anything.
 | *arr app backups | k8s | `media` | NFS `/mnt/Primary/backups/media-downloaders`, mounted at `/backups` in sonarr, radarr, prowlarr and sabnzbd | B2 | Restore one from the app's own backup settings |
 | homepage | k8s | `homepage` | None | Nothing to back up | |
 | sealed-secrets | k8s | `kube-system` | Signing keys, in the k3s datastore on `k8s-server` | Proxmox nightly only | Key backup (#23) |
-| magic-mirror | k8s | `magic-mirror` | None. Config is in git, secrets are SealedSecrets. | Rebuilt from code | Moved from Nomad in #30 |
-| home-assistant | k8s | `home-assistant` | State: `local-path` on `k8s-agent-1`. `configuration.yaml` in git. Tunnel token: SealedSecret. | State: B2, from HA's automatic backups to NFS `/mnt/Primary/backups/home-assistant`; also Proxmox nightly. | Moved from Nomad in #32. State moves to new storage (#18) |
-| zwave-js | k8s | `home-assistant` | Store: `local-path` on `k8s-agent-1`, the stick's node. Network keys: SealedSecret. Network: on the stick. | Proxmox nightly. The keys are in git, sealed. | Moved from Nomad in #32. Store moves to new storage (#18) |
-| Two private apps | k8s | Not in this repo | Config: `local-path` on `k8s-agent-2` and `k8s-agent-3`. Other data: NFS under `/mnt/Primary/applications`. | Config: Proxmox nightly. NFS: B2. | Moved from Nomad in #36. Config moves to new storage (#18) |
-| DNS (unbound) | Pi | `ns1`, `ns2` | None. Config from Ansible ([dns.yml](../../provisioning/dns.yml)). | Rebuilt from code | Consul removed in #31 and #35 |
-| Tailscale | Pi | `ns1`, `ns2` | None | Rebuilt from code | Nomad leftovers removed (#33) |
-| Magic Mirror kiosk and `mm-controller` | Pi | `bedmirror` | None. Config from Ansible ([magic-mirror.yml](../../provisioning/magic-mirror.yml)). | Rebuilt from code | Home Assistant calls `mm-controller` directly on port 8080 since #31 |
+| magic-mirror | k8s | `magic-mirror` | None. Config is in git, secrets are SealedSecrets. | Rebuilt from code | |
+| home-assistant | k8s | `home-assistant` | State: `local-path` on `k8s-agent-1`. `configuration.yaml` in git. Tunnel token: SealedSecret. | State: B2, from HA's automatic backups to NFS `/mnt/Primary/backups/home-assistant`; also Proxmox nightly. | State moves to new storage (#18) |
+| zwave-js | k8s | `home-assistant` | Store: `local-path` on `k8s-agent-1`, the stick's node. Network keys: SealedSecret. Network: on the stick. | Proxmox nightly. The keys are in git, sealed. | Store moves to new storage (#18) |
+| Two private apps | k8s | Not in this repo | Config: `local-path` on `k8s-agent-2` and `k8s-agent-3`. Other data: NFS under `/mnt/Primary/applications`. | Config: Proxmox nightly. NFS: B2. | Config moves to new storage (#18) |
+| DNS (unbound) | Pi | `ns1`, `ns2` | None. Config from Ansible ([dns.yml](../../provisioning/dns.yml)). | Rebuilt from code | |
+| Tailscale | Pi | `ns1`, `ns2` | None | Rebuilt from code | |
+| Magic Mirror kiosk and `mm-controller` | Pi | `bedmirror` | None. Config from Ansible ([magic-mirror.yml](../../provisioning/magic-mirror.yml)). | Rebuilt from code | Home Assistant calls `mm-controller` directly on port 8080 |
 | Plex | Proxmox VM 101 | `Plex` | Config on its guest disk. Media from the NAS (not checked). | Config: Proxmox nightly. Media: No. | Made by hand. Adopt with Ansible (#1). |
 | Proxmox guest backups | NAS | `freenas` | NFS `/mnt/Primary/backups/proxmox` | B2 | Restores untested (#17) |
-
-Retired: Nomad, Consul and Vault (#35, epic #28). Their workloads moved to
-k8s in #29–#36. The guests (Proxmox IDs 102–111) are destroyed, and their last
-backups stay on the NAS ([Proxmox](../systems/proxmox.md#guests)). The
-`/mnt/Primary/nomad` dataset is deleted. `*.proxy.lan.qidux.com` was retired
-in #31.
-
-Dropped from k8s (#25): grafana, prometheus, node-exporter, house-docs and the
-registry, plus flight-school and postgres, which were never deployed.
-Monitoring that alerts can come back as a separate project.
 
 ## Gaps
 
@@ -64,5 +54,7 @@ Monitoring that alerts can come back as a separate project.
   deleted or corrupted on the NAS is deleted or overwritten in B2 at the next
   run, unless the bucket keeps old versions. TODO: check the B2 bucket's
   lifecycle settings.
+* **Nothing collects metrics or alerts on the cluster.** No Prometheus or
+  Grafana runs.
 * **Media isn't backed up.** This is deliberate: it can be downloaded again
   ([TrueNAS](../systems/truenas.md#pool-primary)).
