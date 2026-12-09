@@ -74,7 +74,7 @@ volumes:
       claimName: nfs-media-backups
   - name: config
     persistentVolumeClaim:
-      claimName: "prowlarr-config-claim"
+      claimName: "prowlarr-config"
 
 # Additional volumeMounts on the output Deployment definition.
 volumeMounts:
