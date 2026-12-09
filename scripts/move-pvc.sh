@@ -10,7 +10,8 @@
 #   4. Create the new PVC on `proxmox`, if it doesn't exist.
 #   5. Run a pod that copies the old volume into the new one, then compares
 #      sizes and file counts.
-# It doesn't change git and doesn't turn auto-sync back on: the runbook does.
+# It doesn't change git, turn auto-sync back on or start the app: the runbook
+# does.
 #
 # Usage: `just k8s-move-volume <namespace> <deployment> <old-pvc> <new-pvc> <size> [argo-app]`
 # The Argo CD app defaults to the Deployment's name.
@@ -144,6 +145,10 @@ cat <<EOF
 
 Copied. The sizes above may differ a little (filesystem blocks); the entry
 counts should match. $deploy is at 0 replicas and $app's auto-sync is off.
-Next, from the runbook: point the manifests at $new, push, then run
-'just apps' to turn auto-sync back on.
+Next, from the runbook: point the manifests at $new and push. Then turn
+auto-sync back on and start the app:
+
+  kubectl -n argocd patch application $app --type merge \\
+    -p '{"spec":{"syncPolicy":{"automated":{"prune":true,"selfHeal":true}}}}'
+  kubectl -n $ns scale deploy $deploy --replicas=1
 EOF
