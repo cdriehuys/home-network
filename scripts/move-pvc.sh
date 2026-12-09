@@ -3,6 +3,11 @@
 # app stopped. How and when to run it, and what to do after:
 # docs/runbooks/k8s-move-volume-to-proxmox.md.
 #
+# Before anything else, it checks that a manifest under apps/ already has
+# `claimName: <new-pvc>`, so a mistyped name stops here instead of copying the
+# data into a PVC the app never mounts. For apps kept in another repository,
+# set APPS_DIR to that repository's manifests.
+#
 # Steps, each shown before it runs:
 #   1. Turn off the Argo CD app's auto-sync, so it doesn't restart the app.
 #   2. Scale the Deployment to 0 and wait for its pods to stop.
@@ -28,6 +33,18 @@ if [[ $# -lt 5 || $# -gt 6 ]]; then
 fi
 ns="$1" deploy="$2" old="$3" new="$4" size="$5" app="${6:-$2}"
 pod="move-pvc-${new}"
+apps_dir="${APPS_DIR:-$(dirname "$0")/../apps}"
+
+if [[ "$new" == "$old" ]]; then
+  echo "The new PVC needs a name other than $old: a PVC's StorageClass can't change." >&2
+  exit 2
+fi
+# A Deployment or Helm values file mounting the new PVC. Quotes are optional.
+if ! grep -rqE "claimName: *[\"']?${new}[\"']? *\$" "$apps_dir"; then
+  echo "No manifest in $apps_dir has 'claimName: $new'." >&2
+  echo "Point the app's manifests at $new first (runbook step 1), or check the spelling." >&2
+  exit 2
+fi
 
 confirm() {
   local answer
@@ -145,7 +162,7 @@ cat <<EOF
 
 Copied. The sizes above may differ a little (filesystem blocks); the entry
 counts should match. $deploy is at 0 replicas and $app's auto-sync is off.
-Next, from the runbook: point the manifests at $new and push. Then turn
+Next, from the runbook: commit and push the manifest change. Then turn
 auto-sync back on and start the app:
 
   kubectl -n argocd patch application $app --type merge \\
