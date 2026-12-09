@@ -4,7 +4,7 @@
 |------|------|---------------|
 | [truenas-disks.md](./truenas-disks.md) | Disks attached to the NAS right now: serial, slot, pool state, errors, SMART counters | Generated: `just nas-snapshot` |
 | [drives.csv](./drives.csv) | Working drives (installed, spare, or pulled pending a decision): host, first use, status, comments | Hand-edited |
-| [services.md](./services.md) | Every service: platform, where it runs, where its data lives, whether it's backed up | Hand-edited |
+| [services.md](./services.md) | The network and hosts, and every service: platform, where it runs, where its data lives, whether it's backed up | Hand-edited |
 
 The generated file covers everything the NAS can report. The CSV holds only
 what the NAS can't know. `just nas-snapshot` checks that the two agree.

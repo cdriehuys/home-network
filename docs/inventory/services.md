@@ -1,7 +1,7 @@
 # Services
 
-Every service in the homelab: where it runs, where its data lives, and whether
-that data is backed up. The [systems pages](../systems/) have the details;
+Every host and service in the homelab: what the network looks like, where each
+service runs, where its data lives, and whether that data is backed up. The [systems pages](../systems/) have the details;
 this page is the one table to check before moving or dropping anything.
 
 * **Checked:** 2026-12-08, against Argo CD, `kubectl get pvc -A` and the
@@ -21,7 +21,23 @@ this page is the one table to check before moving or dropping anything.
     tested (#17).
   * **No:** nothing copies it.
 
-## Inventory
+## Network
+
+One flat network, 192.168.1.0/24, with no VLANs. The gateway is 192.168.1.1.
+Static addresses for the k3s VMs and the Proxmox host are listed in the
+[Proxmox rebuild requirements](../systems/proxmox.md#requirements-for-a-rebuild).
+
+## Hosts
+
+| Host | Hardware | Address | Runs |
+|------|----------|---------|------|
+| `ns1` | Raspberry Pi 4 | 192.168.1.2 | DNS (unbound), Tailscale exit node and subnet router for 192.168.1.0/24 |
+| `ns2` | Raspberry Pi 4 | 192.168.1.3 | Same as `ns1` |
+| `bedmirror` | Raspberry Pi | `bedmirror.lan.qidux.com` | Magic Mirror kiosk |
+| `pve` | [Proxmox node](../systems/proxmox.md#hardware) | 192.168.1.63 | The k3s VMs and the Plex VM |
+| `freenas` | [TrueNAS](../systems/truenas.md) | `freenas.lan.qidux.com` | NFS shares, Proxmox backups, B2 sync |
+
+## Services
 
 | Service | Platform | Namespace or host | Data | Backed up | Status |
 |---------|----------|------------------------|------|-----------|--------|

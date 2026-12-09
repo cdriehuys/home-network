@@ -6,8 +6,9 @@ Start here. Each section has its own index.
 |---------|-------------|
 | [Runbooks](./runbooks/README.md) | An alert fired or something is broken and you need steps to fix it, or you need steps for a routine task. |
 | [Decisions](./decisions/README.md) | You want to know why something is set up the way it is. |
-| [Inventory](./inventory/README.md) | You want to know what hardware and services exist, where they are, and their history. Start with [services](./inventory/services.md) for what runs where and what's backed up. |
+| [Inventory](./inventory/README.md) | You want to know what hardware and services exist, where they are, and their history. Start with [services](./inventory/services.md) for the network, the hosts, what runs where and what's backed up. |
 | [Systems](./systems/) | You need facts about a system: hardware, layout, quirks, past incidents. Currently: [TrueNAS](./systems/truenas.md), [Proxmox](./systems/proxmox.md), [Kubernetes](./systems/kubernetes.md), [Home Assistant and Z-Wave](./systems/home-assistant.md). |
+| [History](./history/README.md) | You want the story of how the setup got here: the Nomad era and the Kubernetes era. |
 
 ## Roadmap
 
@@ -43,6 +44,7 @@ Run these through `just` (`just --list`). All are read-only on the host they tar
 * Reference docs describe how things are now. Don't write about what was
   removed or how things used to be: git history has that
   ([ADR 0006](./decisions/0006-reference-docs-describe-the-present.md)).
+  The story of a whole era of the setup goes in [history](./history/README.md).
 * Does it explain how to run code in one directory? Put it in that directory's README.
 * None of these? Add a new section folder here when the first doc for it
   shows up, and link it in the table above.
