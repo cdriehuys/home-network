@@ -10,17 +10,20 @@ moved from Nomad in #32.
 * **URLs:**
   * HA on the LAN: <https://homeassistant.proxy2.lan.qidux.com>. Outside the
     LAN, the Cloudflare tunnel serves the external URL.
-  * zwave-js-ui: <https://zwave.proxy2.lan.qidux.com>. It has no login of its
-    own.
+  * zwave-js-ui: <https://zwave.proxy2.lan.qidux.com>. It has its own login.
+    The session secret is generated and kept in the store
+    (`.session-secret`), so a new store logs everyone out.
 * **Images,** pinned by digest:
 
   | Container | Image |
   |-----------|-------|
-  | HA | `home-assistant:2025.10.3` |
+  | HA | `home-assistant:2026.12.1` |
   | cloudflared | `cloudflared:2026.12.0` |
-  | zwave-js | `zwave-js-ui:11.5.2` |
+  | zwave-js | `zwave-js-ui:11.27.3` |
 
-  These are the versions that ran on Nomad. The upgrade is a separate issue.
+  Upgraded in #44. Upgrade zwave-js-ui first: HA's Z-Wave JS integration
+  requires a minimum zwave-js-server version, and the HA release notes list
+  the zwave-js-ui version that meets it.
 * **Pinned node:** `k8s-agent-1`. This is the cluster's only deliberate pin.
   See [Pinning](#pinning).
 
