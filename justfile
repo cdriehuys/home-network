@@ -171,6 +171,11 @@ k8s-report out='k8s-report.txt':
 k8s-prune-volumes *args:
     KUBECONFIG=platform/.kubeconfig bash scripts/prune-pvc-disks.sh {{ args }}
 
+# Stop an app and copy its volume into a new PVC on the proxmox StorageClass
+[group('k8s')]
+k8s-move-volume namespace deployment old new size *app:
+    KUBECONFIG=platform/.kubeconfig bash scripts/move-pvc.sh {{ namespace }} {{ deployment }} {{ old }} {{ new }} {{ size }} {{ app }}
+
 # Collect Proxmox host facts into a report file (read-only)
 [group('metal')]
 pve-report out='pve-report.txt':

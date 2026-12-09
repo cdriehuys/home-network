@@ -15,6 +15,7 @@ Find what you're seeing or what you need to do, then follow the link.
 
 | Task | When | Runbook |
 |------|------|---------|
+| Move a volume to the `proxmox` StorageClass | An app's PVC is on `local-path` or another class | [Kubernetes: move a volume to proxmox](./k8s-move-volume-to-proxmox.md) |
 | Prune unused Kubernetes volumes | After removing an app with a volume, or `local-lvm` filling up | [Kubernetes: prune unused volumes](./k8s-prune-unused-volumes.md) |
 
 ## Writing a runbook
