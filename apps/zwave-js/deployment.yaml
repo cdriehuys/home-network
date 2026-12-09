@@ -29,7 +29,7 @@ spec:
 
       containers:
         - name: zwave-js
-          image: zwavejs/zwave-js-ui:11.5.2@sha256:0fc5d18604b43eb75227e16ce108f7297b905d6095113890318c3fcd37b0284a
+          image: zwavejs/zwave-js-ui:11.27.3@sha256:22a3375f3b27410588f9f29d07559fc0a35f97ffbef85c93330a80f8d6fa029b
           ports:
             - containerPort: 8091
               name: http
