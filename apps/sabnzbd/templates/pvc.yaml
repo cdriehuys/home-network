@@ -1,11 +1,11 @@
 apiVersion: v1
 kind: PersistentVolumeClaim
 metadata:
-  name: "{{ .Chart.Name }}-config-claim"
+  name: "{{ .Chart.Name }}-config"
 spec:
   accessModes:
     - ReadWriteOnce
-  storageClassName: local-path
+  storageClassName: proxmox
   resources:
     requests:
-      storage: 256Mi
+      storage: 1Gi
