@@ -87,7 +87,7 @@ spec:
       volumes:
         - name: config
           persistentVolumeClaim:
-            claimName: home-assistant-config
+            claimName: home-assistant-data
         - name: configuration
           configMap:
             name: home-assistant-config
