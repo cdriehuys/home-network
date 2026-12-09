@@ -33,7 +33,8 @@ epics, labeled `epic`. The relations should show what can be picked up now.
 ## Docs
 
 Start at [docs/README.md](docs/README.md). Follow
-[ADR 0001](docs/decisions/0001-documentation-structure.md): one runbook per alert,
+[ADR 0001](docs/decisions/0001-documentation-structure.md) and
+[ADR 0008](docs/decisions/0008-runbooks-for-tasks.md): one runbook per alert or task,
 facts about each system go in `docs/systems/`, and choices go in numbered decision records.
 
 Follow [ADR 0006](docs/decisions/0006-reference-docs-describe-the-present.md):

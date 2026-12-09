@@ -4,7 +4,7 @@ Start here. Each section has its own index.
 
 | Section | Use it when |
 |---------|-------------|
-| [Runbooks](./runbooks/README.md) | An alert fired or something is broken and you need steps to fix it. |
+| [Runbooks](./runbooks/README.md) | An alert fired or something is broken and you need steps to fix it, or you need steps for a routine task. |
 | [Decisions](./decisions/README.md) | You want to know why something is set up the way it is. |
 | [Inventory](./inventory/README.md) | You want to know what hardware and services exist, where they are, and their history. Start with [services](./inventory/services.md) for what runs where and what's backed up. |
 | [Systems](./systems/) | You need facts about a system: hardware, layout, quirks, past incidents. Currently: [TrueNAS](./systems/truenas.md), [Proxmox](./systems/proxmox.md), [Kubernetes](./systems/kubernetes.md), [Home Assistant and Z-Wave](./systems/home-assistant.md). |
@@ -26,16 +26,18 @@ These explain how to run the code in their directory.
 
 ## Scripts
 
-Run these through `just` (`just --list`). All are read-only on the host they target.
+Run these through `just` (`just --list`). All are read-only on the host they target, except `k8s-prune-volumes --delete`.
 
 * `just nas-report`: one-shot TrueNAS disk diagnostics ([script](../scripts/truenas-disk-report.sh)).
 * `just pve-report`: one-shot Proxmox host facts for the [systems page](./systems/proxmox.md) ([script](../scripts/proxmox-host-report.sh)).
 * `just k8s-report`: one-shot k3s cluster facts for the [systems page](./systems/kubernetes.md) ([script](../scripts/k8s-cluster-report.sh)). Reads `platform/.kubeconfig`.
+* `just k8s-prune-volumes [--delete]`: list Proxmox CSI volumes nothing uses, and optionally delete them ([script](../scripts/prune-pvc-disks.sh), [runbook](./runbooks/k8s-prune-unused-volumes.md)).
 * `just nas-snapshot`: regenerate the [disk inventory](./inventory/truenas-disks.md) and check it against [drives.csv](./inventory/drives.csv).
 
 ## Adding docs
 
 * Is it a fix for an alert or symptom? Add a runbook ([template](./runbooks/_template.md)).
+* Is it steps for a task done now and then? Add a task runbook ([template](./runbooks/_task-template.md)).
 * Is it a choice you might later wonder about? Add a decision.
 * Is it a fact about a system (hardware, layout, quirks, past incidents)? Add it to `systems/`.
 * Reference docs describe how things are now. Don't write about what was

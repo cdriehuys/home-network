@@ -10,6 +10,8 @@ variable "zwave_node" {
 resource "kubernetes_labels" "zwave_node" {
   api_version = "v1"
   kind        = "Node"
+  # Own field manager, so other kubernetes_labels on this node don't strip it.
+  field_manager = "terraform-zwave"
 
   metadata {
     name = var.zwave_node

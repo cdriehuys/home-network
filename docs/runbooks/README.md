@@ -1,6 +1,9 @@
 # Runbooks
 
-One runbook per alert or symptom. Find what you're seeing, then follow the link.
+One runbook per alert, symptom or task ([ADR 0008](../decisions/0008-runbooks-for-tasks.md)).
+Find what you're seeing or what you need to do, then follow the link.
+
+## Alerts and symptoms
 
 | Alert / symptom | Source | Runbook |
 |-----------------|--------|---------|
@@ -8,9 +11,17 @@ One runbook per alert or symptom. Find what you're seeing, then follow the link.
 | READ/WRITE errors or FAULTED disks, SMART clean | `zpool status` | [TrueNAS disk errors, SMART clean](./truenas-disk-errors-smart-clean.md) |
 | Outside names fail to resolve, LAN names still work | Failing services | [DNS: external lookups fail](./dns-external-lookups-fail.md) |
 
+## Tasks
+
+| Task | When | Runbook |
+|------|------|---------|
+| Prune unused Kubernetes volumes | After removing an app with a volume, or `local-lvm` filling up | [Kubernetes: prune unused volumes](./k8s-prune-unused-volumes.md) |
+
 ## Writing a runbook
 
-* Copy [`_template.md`](./_template.md) to `<system>-<condition>.md`.
-* Keep it short and specific to one problem. Link to background material
-  instead of copying it into the runbook.
-* Add a row to the table above.
+* For an alert or symptom, copy [`_template.md`](./_template.md) to
+  `<system>-<condition>.md`. For a task, copy
+  [`_task-template.md`](./_task-template.md) to `<system>-<task>.md`.
+* Keep it short and specific to one problem or task. Link to background
+  material instead of copying it into the runbook.
+* Add a row to the matching table above.

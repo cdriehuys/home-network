@@ -166,6 +166,11 @@ k8s-report out='k8s-report.txt':
     KUBECONFIG=platform/.kubeconfig sh scripts/k8s-cluster-report.sh > {{ out }}
     @echo "Wrote {{ out }}. It has internal IPs and names: don't commit it."
 
+# List Proxmox CSI volumes nothing uses; --delete removes them, asking for each
+[group('k8s')]
+k8s-prune-volumes *args:
+    KUBECONFIG=platform/.kubeconfig bash scripts/prune-pvc-disks.sh {{ args }}
+
 # Collect Proxmox host facts into a report file (read-only)
 [group('metal')]
 pve-report out='pve-report.txt':

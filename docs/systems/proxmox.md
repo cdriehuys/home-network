@@ -39,7 +39,8 @@ The code assumes all of these. Changing one means changing the linked code.
 | 192.168.1.5–.8 free and outside the DHCP range (k3s VMs). .63 for the host. | [metal/main.tf](../../metal/main.tf) (`cidrhost`) |
 | CPU supports `x86-64-v2-AES` | vm.tf, Packer source |
 | Root SSH from the workstation, key in the SSH agent | [metal/main.tf](../../metal/main.tf) (provider `ssh` block) |
-| `terraform@pve` user, `Terraform` role (including `Mapping.*` for the Z-Wave stick) and API token | [metal/README.md](../../metal/README.md#proxmox-authentication) |
+| `terraform@pve` user, `Terraform` role (including `Mapping.*` for the Z-Wave stick, and `Realm.AllocateUser` and `Permissions.Modify` for the CSI user) and API token | [metal/README.md](../../metal/README.md#proxmox-authentication) |
+| `kubernetes-csi@pve` user, `CSI` role and token `csi`. Terraform makes them; nothing to do by hand. | [metal/csi.tf](../../metal/csi.tf), read by [platform/storage.tf](../../platform/storage.tf) |
 | A user and password Packer can log in with | [metal/packer/README.md](../../metal/packer/README.md#configuration) |
 | The build VM can reach the workstation on TCP 8100 (Packer's HTTP server serves the preseed) | Packer source, [packer README](../../metal/packer/README.md#packer-http-server-connection) |
 | Terraform Cloud org `cdriehuys-lan`, workspace tagged `homelab`. Its state holds the VM provisioning key. | [metal/main.tf](../../metal/main.tf) |
@@ -86,7 +87,7 @@ step 9 is where the code takes over.
 | ID | Type | Holds | Size |
 |----|------|-------|------|
 | `local` | dir, `/var/lib/vz` on the 96 GB root LV | ISOs, CT templates | 10% used |
-| `local-lvm` | LVM-thin pool `pve/data` | All guest disks | 338 GB, 59% used |
+| `local-lvm` | LVM-thin pool `pve/data` | All guest disks, and k8s volumes (`vm-9999-pvc-*`, [Proxmox CSI](./kubernetes.md#proxmox-csi)) | 338 GB, 59% used |
 | `nas` | NFS, `freenas.lan.qidux.com:/mnt/Primary/backups/proxmox` | Backups | Pool `Primary`, see [TrueNAS](./truenas.md) |
 
 The `pve` volume group has 16 GB unallocated. Swap is an 8 GB LV.

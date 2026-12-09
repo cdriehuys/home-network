@@ -13,3 +13,4 @@ lines. Don't edit an old decision; write a new one that supersedes it.
 | 0005 | [Home Assistant YAML holds only what the UI can't do](./0005-home-assistant-config.md) | 2026-12-08 |
 | 0006 | [Reference docs describe the present](./0006-reference-docs-describe-the-present.md) | 2026-12-09 |
 | 0007 | [Use Proxmox CSI for app volumes](./0007-block-storage-csi.md) | 2026-12-09 |
+| 0008 | [Runbooks also cover routine tasks](./0008-runbooks-for-tasks.md) | 2026-12-09 |

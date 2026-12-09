@@ -19,7 +19,7 @@ READMEs next to the code; this page links to them.
 | Layer | Directory | Makes | Workspace |
 |-------|-----------|-------|-----------|
 | Metal | [`metal/`](../../metal/) | VMs (Terraform), k3s (Ansible) | tagged `homelab` |
-| Platform | [`platform/`](../../platform/) | Cilium, Argo CD, cert-manager, reflector, SMB CSI driver, NFS volumes | `homelab-platform` |
+| Platform | [`platform/`](../../platform/) | Cilium, Argo CD, cert-manager, reflector, Proxmox CSI, SMB CSI driver, NFS volumes | `homelab-platform` |
 | Apps | [`apps/`](../../apps/) | One Argo CD Application per app | `homelab-apps` |
 
 ## Topology
@@ -58,6 +58,7 @@ there is no HA: one control-plane node, one disk.
 | sealed-secrets | chart 2.17.0 | Argo CD app [apps/sealed-secrets](../../apps/sealed-secrets/) | Controller `sealed-secrets` in `kube-system`, not the chart's usual `sealed-secrets-controller`, so `kubeseal` needs `--controller-name sealed-secrets`. Chart repo is `https://bitnami.github.io/sealed-secrets`. Key renewal is off; the keys are backed up ([Sealing keys](#sealing-keys)). |
 | Traefik | 2.11.10 (chart 27.0.201+up27.0.2) | k3s built-in | The only IngressClass. servicelb exposes ports 80 and 443 on all four node IPs (.5–.8). |
 | csi-driver-smb | chart 1.20.4 | [platform/storage.tf](../../platform/storage.tf) | Namespace `kube-system`: one controller, plus a node pod on every node. Static PVs only, no StorageClass. See [SMB shares](#smb-shares). |
+| Proxmox CSI | chart `proxmox-csi-plugin` 0.5.17 (v0.23.0) | [platform/storage.tf](../../platform/storage.tf) | Namespace `csi-proxmox`: one controller, plus a node pod on every node. Makes the default StorageClass `proxmox`. Its Proxmox token comes from metal/ ([Proxmox CSI](#proxmox-csi)). |
 | Local storage | k3s built-in | k3s | `local-path` StorageClass. See [Storage](#storage). |
 
 All Helm releases match the pins above. csi-driver-smb was installed on
@@ -94,6 +95,7 @@ share follows [SMB shares](#smb-shares).
 
 | StorageClass | Backed by | Used by | Defined in |
 |--------------|-----------|---------|------------|
+| `proxmox` (default) | A disk on the Proxmox host's `local-lvm`, attached to the VM that runs the pod. `Retain`, and in the nightly backup. | Nothing yet (#18 moves app config here) | [platform/storage.tf](../../platform/storage.tf) |
 | `local-path` | A directory on the node the pod first ran on | App config (the *arrs, sabnzbd, Home Assistant, zwave-js, the private apps) | k3s built-in |
 | `nfs-shared` | Static PVs on TrueNAS `freenas.lan.qidux.com`. No provisioner: each PV is written by hand. | Media and backups (`media` namespace), the private apps | [platform/storage.tf](../../platform/storage.tf) |
 
@@ -119,6 +121,35 @@ node. Their only backup is the nightly Proxmox backup of the whole VM
 | radarr config | `k8s-agent-3` | 256 Mi |
 | Private app config | `k8s-agent-3` | 1 Gi |
 | Private app config | `k8s-agent-2` | 5 Gi |
+
+### Proxmox CSI
+
+[ADR 0007](../decisions/0007-block-storage-csi.md) explains the choice.
+
+* Each PV is a disk named `vm-9999-pvc-<uid>` on `local-lvm`. The plugin
+  hot-plugs it into the VM that runs the pod (`scsi1` and up in `qm config`)
+  and moves it when the pod moves. The `9999` keeps Proxmox from deleting it
+  with a VM.
+* Disks have `backup=1`, so they're in the nightly backup of whichever VM has
+  them at 02:14. To restore one, don't restore the VM: see the ADR.
+* `reclaimPolicy: Retain`: removing an app (or its PVC) leaves the PV
+  `Released` and the disk on the host, detached. A detached disk isn't in any
+  backup. See [Removed volumes](#removed-volumes).
+* Every node has `topology.kubernetes.io/region=homelab` and
+  `topology.kubernetes.io/zone=pve`, set by platform/. Without the zone, new
+  volumes fail.
+* The API user `kubernetes-csi@pve`, role `CSI` and token `csi` are made by
+  [metal/csi.tf](../../metal/csi.tf). platform/ reads the token from the
+  `homelab` workspace's state.
+* `local-path` is also marked default: k3s resets its annotation on restart.
+  A PVC without a class gets `proxmox`, the newest default.
+
+#### Removed volumes
+
+A Released PV keeps its disk until someone deletes both. Pruning them, getting
+one back, and removing an app together with its data are in the runbook
+[Kubernetes: prune unused volumes](../runbooks/k8s-prune-unused-volumes.md)
+(`just k8s-prune-volumes`, [script](../../scripts/prune-pvc-disks.sh)).
 
 ### SMB shares
 
@@ -320,6 +351,12 @@ restart the server with the new token before step 2, it won't start.
   reflector without declaring it (#20, #21).
 * **A push to `main` deploys.** Apps track `HEAD` with auto-sync and prune,
   so deleting a directory under `apps/` deletes the workload.
+* **`just platform` always plans one in-place change:** it clears reflector's
+  annotations on `argocd/lan-wildcard-tls`. The certificate data isn't
+  touched, and reflector copies it again. Harmless.
+* **Node labels from platform/ each have their own field manager.** Two
+  `kubernetes_labels` on one node with the same manager remove each other's
+  labels on apply. Give a new one its own `field_manager`.
 * **`letsencrypt-staging` is unused.** It's there for testing issuance
   without rate limits.
 * **The *arrs use `local-path` for config,** so each pod is pinned to the
