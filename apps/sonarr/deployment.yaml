@@ -38,7 +38,7 @@ spec:
             claimName: nfs-media-backups
         - name: config
           persistentVolumeClaim:
-            claimName: sonarr-config-claim
+            claimName: sonarr-config
         - name: media
           persistentVolumeClaim:
             claimName: nfs-media
