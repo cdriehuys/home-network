@@ -1,15 +1,13 @@
-# local-path: tied to the node with the stick. Moving the stick means moving
-# this too, until #18 puts it on CSI. See docs/systems/home-assistant.md.
 apiVersion: v1
 kind: PersistentVolumeClaim
 metadata:
-  name: zwave-js-store
+  name: zwave-js-data
   namespace: home-assistant
 
 spec:
   accessModes:
     - ReadWriteOnce
-  storageClassName: local-path
+  storageClassName: proxmox
   resources:
     requests:
       storage: 1Gi

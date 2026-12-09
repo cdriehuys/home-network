@@ -79,7 +79,7 @@ spec:
       volumes:
         - name: store
           persistentVolumeClaim:
-            claimName: zwave-js-store
+            claimName: zwave-js-data
         - name: zwave-stick
           hostPath:
             # The by-id name comes from the stick's serial number, so it's the
