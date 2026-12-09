@@ -5,15 +5,6 @@
 # Loads default set of integrations. Do not remove.
 default_config:
 
-http:
-  use_x_forwarded_for: true
-  trusted_proxies:
-    # Traefik reaches HA from its pod IP. Cilium's cluster-pool CIDR.
-    - 10.0.0.0/8
-    # The cloudflared sidecar shares the pod.
-    - 127.0.0.1
-    - "::1"
-
 # Written by the UI editors. The files are on the config volume.
 automation: !include automations.yaml
 script: !include scripts.yaml
