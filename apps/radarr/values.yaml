@@ -74,7 +74,7 @@ volumes:
       claimName: nfs-media-backups
   - name: config
     persistentVolumeClaim:
-      claimName: "radarr-config-claim"
+      claimName: "radarr-config"
   - name: media
     persistentVolumeClaim:
       claimName: nfs-media
