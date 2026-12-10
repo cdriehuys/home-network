@@ -56,7 +56,7 @@ there is no HA: one control-plane node, one disk.
 | cert-manager | v1.17.2 | [platform/cert-manager.tf](../../platform/cert-manager.tf) | ClusterIssuers `letsencrypt-production` and `letsencrypt-staging`, Cloudflare DNS-01. Issues `lan-wildcard-tls` in `default` for `proxy2.lan.qidux.com` and `*.proxy2.lan.qidux.com`. |
 | reflector | v9.1.37 | [platform/cert-manager.tf](../../platform/cert-manager.tf) | Copies `default/lan-wildcard-tls` into other namespaces. Today only `argocd` asks for it in platform/; app namespaces do it in their manifests. |
 | sealed-secrets | chart 2.17.0 | Argo CD app [apps/sealed-secrets](../../apps/sealed-secrets/) | Controller `sealed-secrets` in `kube-system`, not the chart's usual `sealed-secrets-controller`, so `kubeseal` needs `--controller-name sealed-secrets`. Chart repo is `https://bitnami.github.io/sealed-secrets`. Key renewal is off; the keys are backed up ([Sealing keys](#sealing-keys)). |
-| Traefik | 2.11.10 (chart 27.0.201+up27.0.2) | k3s built-in | The only IngressClass. servicelb exposes ports 80 and 443 on all four node IPs (.5–.8). |
+| Traefik | 2.11.18 (chart 27.0.201+up27.0.2) | k3s built-in, values in [metal/manifests/traefik-config.yaml](../../metal/manifests/traefik-config.yaml) | The only IngressClass. servicelb exposes ports 80 and 443 on all four node IPs (.5–.8). Port 80 redirects every request to HTTPS (301 for GET, 308 for other methods). See [Traefik settings](#traefik-settings). |
 | csi-driver-smb | chart 1.20.4 | [platform/storage.tf](../../platform/storage.tf) | Namespace `kube-system`: one controller, plus a node pod on every node. Static PVs only, no StorageClass. See [SMB shares](#smb-shares). |
 | Proxmox CSI | chart `proxmox-csi-plugin` 0.5.17 (v0.23.0) | [platform/storage.tf](../../platform/storage.tf) | Namespace `csi-proxmox`: one controller, plus a node pod on every node. Makes the default StorageClass `proxmox`. Its Proxmox token comes from metal/ ([Proxmox CSI](#proxmox-csi)). |
 | Local storage | k3s built-in | k3s | `local-path` StorageClass. See [Storage](#storage). |
@@ -64,6 +64,25 @@ there is no HA: one control-plane node, one disk.
 All Helm releases match the pins above. csi-driver-smb was installed on
 2026-12-08; the others on 2025-10-28.
 Argo CD's app version is v2.12.4.
+
+### Traefik settings
+
+k3s installs Traefik itself. Its chart values are overridden by the
+`HelmChartConfig` `kube-system/traefik`, kept in
+[metal/manifests/traefik-config.yaml](../../metal/manifests/traefik-config.yaml).
+
+* **Deployed by:** [site.yml](../../metal/site.yml), which copies the file to
+  `/var/lib/rancher/k3s/server/manifests/` on the server. k3s applies that
+  directory on its own and redeploys Traefik when the file changes.
+* **Without Ansible** (it reads the SSH key from Terraform):
+  `kubectl apply -f metal/manifests/traefik-config.yaml` gives the same
+  result. Run `just metal-configure` later so the file is also on the server.
+* **Check:** `curl -sI http://argocd.proxy2.lan.qidux.com` returns `308` (a HEAD request) with
+  an `https://` `Location`. Every Ingress needs a `tls:` block, because port 80
+  only redirects.
+* **On a k3s update** (#13): newer k3s ships Traefik v3, which moves the
+  redirect to `ports.web.http.redirections.entryPoint`. Update the file
+  in the same change and run the check above.
 
 ## Apps
 
