@@ -42,6 +42,8 @@ there is no HA: one control-plane node, one disk.
   Updating both is #13.
 * **Server args:** `--flannel-backend=none --disable-network-policy`, so Cilium
   can be the CNI. Until `just platform` installs Cilium, nodes stay `NotReady`.
+  `--disable=local-storage` turns off k3s's `local-path` StorageClass, so
+  `proxmox` is the only default ([Storage](#storage)).
 * **OS:** Debian 12 from the Packer template ([how VMs are built](./proxmox.md#how-vms-are-built)).
   Ansible also installs `nfs-common` and node_exporter ([site.yml](../../metal/site.yml)).
 * **Live (2026-12-08):** all four nodes `Ready` on `v1.32.1+k3s1`, kernel
@@ -59,7 +61,6 @@ there is no HA: one control-plane node, one disk.
 | Traefik | 2.11.18 (chart 27.0.201+up27.0.2) | k3s built-in, values in [metal/manifests/traefik-config.yaml](../../metal/manifests/traefik-config.yaml) | The only IngressClass. servicelb exposes ports 80 and 443 on all four node IPs (.5–.8). Port 80 redirects every request to HTTPS (301 for GET, 308 for other methods). See [Traefik settings](#traefik-settings). |
 | csi-driver-smb | chart 1.20.4 | [platform/storage.tf](../../platform/storage.tf) | Namespace `kube-system`: one controller, plus a node pod on every node. Static PVs only, no StorageClass. See [SMB shares](#smb-shares). |
 | Proxmox CSI | chart `proxmox-csi-plugin` 0.5.17 (v0.23.0) | [platform/storage.tf](../../platform/storage.tf) | Namespace `csi-proxmox`: one controller, plus a node pod on every node. Makes the default StorageClass `proxmox`. Its Proxmox token comes from metal/ ([Proxmox CSI](#proxmox-csi)). |
-| Local storage | k3s built-in | k3s | `local-path` StorageClass. See [Storage](#storage). |
 
 All Helm releases match the pins above. csi-driver-smb was installed on
 2026-12-08; the others on 2025-10-28.
@@ -94,13 +95,13 @@ how it's backed up is in the [service inventory](../inventory/services.md).
 | App | Namespace | Volumes | Notes |
 |-----|-----------|---------|-------|
 | homepage | `homepage` | none | Helm chart wrapper. At `proxy2.lan.qidux.com`. |
-| sonarr, radarr | `media` | `local-path` config, NFS media and backups | |
-| prowlarr | `media` | `local-path` config, NFS backups | |
-| sabnzbd | `media` | `local-path` config, NFS media and backups | |
+| sonarr, radarr | `media` | `proxmox` config, NFS media and backups | |
+| prowlarr | `media` | `proxmox` config, NFS backups | |
+| sabnzbd | `media` | `proxmox` config, NFS media and backups | |
 | magic-mirror | `magic-mirror` | none | Community image `karsten13/magicmirror`, pinned by digest. `config.js` is a ConfigMap; secrets come from a SealedSecret as env vars (`SECRET_*` ones stay server-side). A ConfigMap change needs `kubectl -n magic-mirror rollout restart deploy/magic-mirror`: it's mounted with `subPath`, so the pod never sees updates. The `bedmirror` kiosk loads it. |
 | sealed-secrets | `kube-system` | none | See above |
-| home-assistant | `home-assistant` | `local-path` config, NFS backups | HA plus a cloudflared sidecar. See [Home Assistant](./home-assistant.md). |
-| zwave-js | `home-assistant` | `local-path` store, the USB stick | Pinned to the node labelled `home-network/zwave-stick=true`. See [Home Assistant](./home-assistant.md#pinning). |
+| home-assistant | `home-assistant` | `proxmox` config, NFS backups | HA plus a cloudflared sidecar. See [Home Assistant](./home-assistant.md). |
+| zwave-js | `home-assistant` | `proxmox` store, the USB stick | Pinned to the node labelled `home-network/zwave-stick=true`. See [Home Assistant](./home-assistant.md#pinning). |
 
 `apps/whoami` has manifests but no Application.
 
@@ -114,8 +115,7 @@ share follows [SMB shares](#smb-shares).
 
 | StorageClass | Backed by | Used by | Defined in |
 |--------------|-----------|---------|------------|
-| `proxmox` (default) | A disk on the Proxmox host's `local-lvm`, attached to the VM that runs the pod. `Retain`, and in the nightly backup. | Nothing yet (#18 moves app config here) | [platform/storage.tf](../../platform/storage.tf) |
-| `local-path` | A directory on the node the pod first ran on | App config (the *arrs, sabnzbd, Home Assistant, zwave-js, the private apps) | k3s built-in |
+| `proxmox` (default) | A disk on the Proxmox host's `local-lvm`, attached to the VM that runs the pod. `Retain`, and in the nightly backup. | App config (the *arrs, sabnzbd, Home Assistant, zwave-js, the private apps) | [platform/storage.tf](../../platform/storage.tf) |
 | `nfs-shared` | Static PVs on TrueNAS `freenas.lan.qidux.com`. No provisioner: each PV is written by hand. | Media and backups (`media` namespace), the private apps | [platform/storage.tf](../../platform/storage.tf) |
 
 NFS exports used: `/mnt/Primary/Media`, `/mnt/Primary/backups/media-downloaders`,
@@ -125,21 +125,9 @@ Apps that run as root need the share settings in
 [NFS shares](./truenas.md#nfs-shares). Without them, writes fail and reads
 still work.
 
-`local-path` volumes live on one VM's disk, so the pod is pinned to that
-node. Their only backup is the nightly Proxmox backup of the whole VM
-([Backups](./proxmox.md#backups), #17). Replacing them is epic #14 (#15, #16,
-#18). App volumes won't move to NFS: sqlite apps broke on it.
-
-| Volume | Node | Size |
-|--------|------|------|
-| sabnzbd config | `k8s-server` | 256 Mi |
-| sonarr config | `k8s-agent-1` | 1 Gi |
-| Home Assistant config | `k8s-agent-1` | 2 Gi |
-| zwave-js store | `k8s-agent-1` | 1 Gi |
-| prowlarr config | `k8s-agent-2` | 256 Mi |
-| radarr config | `k8s-agent-3` | 256 Mi |
-| Private app config | `k8s-agent-3` | 1 Gi |
-| Private app config | `k8s-agent-2` | 5 Gi |
+App volumes won't move to NFS: sqlite apps broke on it. To move a volume
+from another StorageClass onto `proxmox`, follow
+[Kubernetes: move a volume to proxmox](../runbooks/k8s-move-volume-to-proxmox.md).
 
 ### Proxmox CSI
 
@@ -160,8 +148,6 @@ node. Their only backup is the nightly Proxmox backup of the whole VM
 * The API user `kubernetes-csi@pve`, role `CSI` and token `csi` are made by
   [metal/csi.tf](../../metal/csi.tf). platform/ reads the token from the
   `homelab` workspace's state.
-* `local-path` is also marked default: k3s resets its annotation on restart.
-  A PVC without a class gets `proxmox`, the newest default.
 
 #### Removed volumes
 
@@ -260,8 +246,8 @@ are manual. Epic #19 removes them; each one links its issue.
     uses the old keys and existing SealedSecrets decrypt. See
     [Sealing keys](#sealing-keys).
 11. `just apps`. Argo CD then syncs every app.
-12. **App data:** `local-path` volumes start empty. Restore them from the
-    Proxmox backup of the old VMs, or set the apps up again (#17, #18).
+12. **App data:** the apps' PVCs start empty. Restore each volume from the
+    nightly backup (#17), or set the apps up again.
 
 ## Sealing keys
 
@@ -378,9 +364,6 @@ restart the server with the new token before step 2, it won't start.
   labels on apply. Give a new one its own `field_manager`.
 * **`letsencrypt-staging` is unused.** It's there for testing issuance
   without rate limits.
-* **The *arrs use `local-path` for config,** so each pod is pinned to the
-  node that holds its volume. If that VM is lost, so is the config. Home
-  Assistant and zwave-js are the same.
 * **zwave-js is pinned to the Z-Wave stick's node.** Draining `k8s-agent-1`
   leaves it `Pending`. To move the stick, follow
   [Move the Z-Wave stick](./home-assistant.md#move-the-z-wave-stick-to-another-node).
@@ -396,9 +379,8 @@ restart the server with the new token before step 2, it won't start.
   spent about an hour compacting before the API came up, and the file
   doesn't shrink without a `VACUUM` while k3s is stopped. Why compaction fell
   behind is unknown.
-* **The server runs workloads,** including sabnzbd, whose config volume is
-  pinned there. That's why it has 4 GB of RAM: with 2 GB, k3s ran out of
-  memory on restart.
+* **The server runs workloads.** That's why it has 4 GB of RAM: with 2 GB,
+  k3s ran out of memory on restart.
 * **cilium-operator has restarted about 6,500 times,** likely from losing its
   leader lease while the API was slow. It was stable after the restart.
 * **Workstation `kubectl` is v1.20,** 12 minor versions behind the server.

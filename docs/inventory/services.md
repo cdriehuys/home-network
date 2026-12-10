@@ -41,17 +41,17 @@ Static addresses for the k3s VMs and the Proxmox host are listed in the
 
 | Service | Platform | Namespace or host | Data | Backed up | Status |
 |---------|----------|------------------------|------|-----------|--------|
-| sonarr | k8s | `media` | Config: `local-path` on `k8s-agent-1`. Media: NFS `/mnt/Primary/Media`. | Config: B2, from the app's built-in backup job; also Proxmox nightly. Media: No. | Config moves to new storage (#18) |
-| radarr | k8s | `media` | Config: `local-path` on `k8s-agent-3`. Media: NFS `/mnt/Primary/Media`. | Config: B2, from the app's built-in backup job; also Proxmox nightly. Media: No. | Config moves to new storage (#18) |
-| prowlarr | k8s | `media` | Config: `local-path` on `k8s-agent-2` | B2, from the app's built-in backup job; also Proxmox nightly | Config moves to new storage (#18) |
-| sabnzbd | k8s | `media` | Config: `local-path` on `k8s-server`. Media: NFS `/mnt/Primary/Media`. | Config: B2, from the app's built-in backup job; also Proxmox nightly. Media: No. | Config moves to new storage (#18) |
+| sonarr | k8s | `media` | Config: `proxmox` volume. Media: NFS `/mnt/Primary/Media`. | Config: B2, from the app's built-in backup job; also Proxmox nightly. Media: No. | |
+| radarr | k8s | `media` | Config: `proxmox` volume. Media: NFS `/mnt/Primary/Media`. | Config: B2, from the app's built-in backup job; also Proxmox nightly. Media: No. | |
+| prowlarr | k8s | `media` | Config: `proxmox` volume | B2, from the app's built-in backup job; also Proxmox nightly | |
+| sabnzbd | k8s | `media` | Config: `proxmox` volume. Media: NFS `/mnt/Primary/Media`. | Config: B2, from the app's built-in backup job; also Proxmox nightly. Media: No. | |
 | *arr app backups | k8s | `media` | NFS `/mnt/Primary/backups/media-downloaders`, mounted at `/backups` in sonarr, radarr, prowlarr and sabnzbd | B2 | Restore one from the app's own backup settings |
 | homepage | k8s | `homepage` | None | Nothing to back up | |
 | sealed-secrets | k8s | `kube-system` | Signing keys, in the k3s datastore on `k8s-server` | Proxmox nightly only | Key backup (#23) |
 | magic-mirror | k8s | `magic-mirror` | None. Config is in git, secrets are SealedSecrets. | Rebuilt from code | |
-| home-assistant | k8s | `home-assistant` | State: `local-path` on `k8s-agent-1`. `configuration.yaml` in git. Tunnel token: SealedSecret. | State: B2, from HA's automatic backups to NFS `/mnt/Primary/backups/home-assistant`; also Proxmox nightly. | State moves to new storage (#18) |
-| zwave-js | k8s | `home-assistant` | Store: `local-path` on `k8s-agent-1`, the stick's node. Network keys: SealedSecret. Network: on the stick. | Proxmox nightly. The keys are in git, sealed. | Store moves to new storage (#18) |
-| Two private apps | k8s | Not in this repo | Config: `local-path` on `k8s-agent-2` and `k8s-agent-3`. Other data: NFS under `/mnt/Primary/applications`. | Config: Proxmox nightly. NFS: B2. | Config moves to new storage (#18) |
+| home-assistant | k8s | `home-assistant` | State: `proxmox` volume. `configuration.yaml` in git. Tunnel token: SealedSecret. | State: B2, from HA's automatic backups to NFS `/mnt/Primary/backups/home-assistant`; also Proxmox nightly. | |
+| zwave-js | k8s | `home-assistant` | Store: `proxmox` volume. Network keys: SealedSecret. Network: on the stick. | Proxmox nightly. The keys are in git, sealed. | |
+| Two private apps | k8s | Not in this repo | Config: `proxmox` volumes. Other data: NFS under `/mnt/Primary/applications`. | Config: Proxmox nightly. NFS: B2. | |
 | DNS (unbound) | Pi | `ns1`, `ns2` | None. Config from Ansible ([dns.yml](../../provisioning/dns.yml)). | Rebuilt from code | |
 | Tailscale | Pi | `ns1`, `ns2` | None | Rebuilt from code | |
 | Magic Mirror kiosk and `mm-controller` | Pi | `bedmirror` | None. Config from Ansible ([magic-mirror.yml](../../provisioning/magic-mirror.yml)). | Rebuilt from code | Home Assistant calls `mm-controller` directly on port 8080 |
@@ -60,10 +60,11 @@ Static addresses for the k3s VMs and the Proxmox host are listed in the
 
 ## Gaps
 
-* **App config on `local-path` is tied to one node.** sonarr, radarr and
-  prowlarr and sabnzbd also write their own scheduled backups to NFS, so their
-  config survives a lost VM. The private apps' config has only the whole-VM
-  backup, which has never been restored (#17). #18 moves the volumes.
+* **Some app volumes have only the Proxmox nightly backup.** sonarr, radarr,
+  prowlarr and sabnzbd also write their own scheduled backups to NFS. zwave-js
+  and the private apps' config have only the nightly backup of whichever VM
+  their disk is attached to, and restoring one volume from it is untested
+  (#17).
 * **The sealed-secrets key can only come back with the `k8s-server` VM.** A
   rebuilt cluster can't decrypt old SealedSecrets without it (#23).
 * **B2 is a mirror, not a history.** The task runs in `SYNC` mode, so a file

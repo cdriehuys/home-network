@@ -31,7 +31,7 @@ Reference facts for Home Assistant (HA) and zwave-js-ui on the
 | Piece | Where |
 |-------|-------|
 | `configuration.yaml` | [In git](../../apps/home-assistant/configuration.yaml), a kustomize ConfigMap mounted over `/config/configuration.yaml`. Its name has a content hash, so a change rolls the pod. |
-| Everything else in `/config` | `local-path` PVC `home-assistant-config` (2 Gi). It's on `k8s-agent-1`, the node of its first pod. It holds the `.storage` state, the `home-assistant_v2.db` recorder database (SQLite) and the UI-written `automations.yaml`, `scripts.yaml` and `scenes.yaml`. |
+| Everything else in `/config` | `proxmox` PVC `home-assistant-data` (2 Gi). It holds the `.storage` state, the `home-assistant_v2.db` recorder database (SQLite) and the UI-written `automations.yaml`, `scripts.yaml` and `scenes.yaml`. |
 | `/config/backups` | NFS `/mnt/Primary/backups/home-assistant`, which reaches B2 with the rest of `/mnt/Primary`. HA's automatic backups write here. |
 | Tunnel token | SealedSecret `cloudflared-token` (`TUNNEL_TOKEN`) |
 
@@ -65,7 +65,7 @@ Reference facts for Home Assistant (HA) and zwave-js-ui on the
 
 | Piece | Where |
 |-------|-------|
-| Store (`/usr/src/app/store`) | `local-path` PVC `zwave-js-store` (1 Gi) on the stick's node. It holds settings, node names and caches. |
+| Store (`/usr/src/app/store`) | `proxmox` PVC `zwave-js-data` (1 Gi). It holds settings, node names and caches. |
 | Network security keys | SealedSecret `zwave-js-keys`, as env vars `KEY_S0_Legacy`, `KEY_S2_*` and `KEY_LR_S2_*`. These override the store. |
 | The Z-Wave network itself | The stick's own memory (NVM) |
 
@@ -106,8 +106,7 @@ The stick is a Silicon Labs CP2102N (`10c4:ea60`) on the
   host devices otherwise.
 
 If the stick's node is drained or down, zwave-js stays `Pending`. That is
-expected. HA itself isn't pinned by a selector, but its `local-path` volume
-keeps it on `k8s-agent-1` until #18 moves the volume to CSI.
+expected. HA isn't pinned: its volume moves with its pod.
 
 ## Move the Z-Wave stick to another node
 
@@ -117,57 +116,29 @@ cutover. `NEW` is the new node's name, for example `k8s-agent-2`. Run
 of Z-Wave downtime. Devices keep their own state, but HA can't control them.
 
 1. **Stop Argo from undoing the steps.** Otherwise self-heal scales zwave-js
-   back up and recreates its volume:
+   back up:
 
    ```sh
    argocd app set zwave-js --sync-policy none
    kubectl -n home-assistant scale deploy/zwave-js --replicas=0
    ```
 
-2. **Copy the store off the old node.** Skip this once #18 has moved the
-   store to a CSI volume: then the volume follows the pod. The PV's node
-   affinity puts this pod on the old node:
-
-   ```sh
-   kubectl -n home-assistant run store-copy --restart=Never --image=busybox \
-     --overrides='{"spec":{"volumes":[{"name":"s","persistentVolumeClaim":{"claimName":"zwave-js-store"}}],"containers":[{"name":"store-copy","image":"busybox","command":["sleep","3600"],"volumeMounts":[{"name":"s","mountPath":"/store"}]}]}}'
-   kubectl -n home-assistant wait --for=condition=Ready pod/store-copy
-   kubectl -n home-assistant exec store-copy -- tar -C /store -cf - . > zwave-store.tar
-   kubectl -n home-assistant delete pod store-copy
-   ```
-
-   The tar file has the network keys in it. Keep it out of the repo, and
-   delete it at the end.
-
-3. **Move the passthrough and the label.** Set `zwave_vm` in
+2. **Move the passthrough and the label.** Set `zwave_vm` in
    [metal/vars.tf](../../metal/vars.tf) and `zwave_node` in
    [platform/zwave.tf](../../platform/zwave.tf) to `NEW`. Then run
    `just metal-provision` and `just platform`. In the metal plan, only the
    `usb` blocks of the old and new VMs should change. If the plan says either
    VM will reboot, drain it first.
 
-4. **Check the device:** `just ssh NEW`, then `ls -l /dev/serial/by-id/`.
+3. **Check the device:** `just ssh NEW`, then `ls -l /dev/serial/by-id/`.
 
-5. **Recreate the store on the new node.** The restore pod's `nodeSelector`
-   puts it, and so the new volume, on `NEW`:
+4. **Turn Argo back on.** Running `just apps` restores the sync policy from
+   Terraform. Argo then scales zwave-js back to its replica count in git. The
+   pod starts on `NEW`, and the CSI plugin moves the store's disk there.
 
-   ```sh
-   kubectl -n home-assistant delete pvc zwave-js-store
-   kubectl apply -f apps/zwave-js/pvc.yaml
-   kubectl -n home-assistant run store-copy --restart=Never --image=busybox \
-     --overrides='{"spec":{"nodeSelector":{"home-network/zwave-stick":"true"},"volumes":[{"name":"s","persistentVolumeClaim":{"claimName":"zwave-js-store"}}],"containers":[{"name":"store-copy","image":"busybox","command":["sleep","3600"],"volumeMounts":[{"name":"s","mountPath":"/store"}]}]}}'
-   kubectl -n home-assistant wait --for=condition=Ready pod/store-copy
-   kubectl -n home-assistant exec -i store-copy -- tar -C /store -xf - < zwave-store.tar
-   kubectl -n home-assistant delete pod store-copy
-   ```
-
-6. **Turn Argo back on.** Running `just apps` restores the sync policy from
-   Terraform. Argo then scales zwave-js back to its replica count in git.
-
-7. **Check:** zwave-js-ui shows the controller and every node, HA's Z-Wave JS
-   integration is connected, and toggling a device works. Delete
-   `zwave-store.tar`. Commit the `zwave_vm`/`zwave_node` change and update the
-   pinned node on this page, the [Kubernetes page](./kubernetes.md) and the
+5. **Check:** zwave-js-ui shows the controller and every node, HA's Z-Wave JS
+   integration is connected, and toggling a device works. Commit the
+   `zwave_vm`/`zwave_node` change and update the pinned node on this page, the [Kubernetes page](./kubernetes.md) and the
    [Proxmox page](./proxmox.md#guests).
 
 If the store is lost, start zwave-js with an empty one. The keys come from the
