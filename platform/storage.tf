@@ -95,15 +95,25 @@ resource "helm_release" "csi_driver_smb" {
 
 # Proxmox CSI: block volumes on local-lvm, hot-plugged into whichever VM runs
 # the pod. See docs/decisions/0007-block-storage-csi.md. The API token is made
-# by metal/ (metal/csi.tf) and read from its state.
+# by metal/ (metal/csi.tf) and read from its state, in the same workspace.
+# The encryption block in main.tf decrypts it.
 data "terraform_remote_state" "metal" {
-  backend = "remote"
+  backend   = "s3"
+  workspace = terraform.workspace
 
   config = {
-    organization = "cdriehuys-lan"
-    workspaces = {
-      name = "homelab"
+    bucket = "cdriehuys-homelab-tofu-state"
+    key    = "metal/terraform.tfstate"
+    region = "us-west-002"
+    endpoints = {
+      s3 = "https://s3.us-west-002.backblazeb2.com"
     }
+
+    skip_credentials_validation = true
+    skip_requesting_account_id  = true
+    skip_metadata_api_check     = true
+    skip_region_validation      = true
+    skip_s3_checksum            = true
   }
 }
 

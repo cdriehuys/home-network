@@ -1,9 +1,47 @@
 terraform {
-  cloud {
-    hostname     = "app.terraform.io"
-    organization = "cdriehuys-lan"
-    workspaces {
-      name = "homelab-platform"
+  required_version = ">= 1.8"
+
+  # State backend and encryption as in metal/main.tf: one workspace per
+  # instance, production in the default workspace.
+  backend "s3" {
+    bucket = "cdriehuys-homelab-tofu-state"
+    key    = "platform/terraform.tfstate"
+    region = "us-west-002"
+    endpoints = {
+      s3 = "https://s3.us-west-002.backblazeb2.com"
+    }
+
+    skip_credentials_validation = true
+    skip_requesting_account_id  = true
+    skip_metadata_api_check     = true
+    skip_region_validation      = true
+    skip_s3_checksum            = true
+  }
+
+  encryption {
+    key_provider "pbkdf2" "state" {
+      passphrase = var.state_passphrase
+    }
+
+    method "aes_gcm" "state" {
+      keys = key_provider.pbkdf2.state
+    }
+
+    state {
+      method   = method.aes_gcm.state
+      enforced = true
+    }
+
+    plan {
+      method   = method.aes_gcm.state
+      enforced = true
+    }
+
+    # metal's state, read in storage.tf, uses the same passphrase.
+    remote_state_data_sources {
+      default {
+        method = method.aes_gcm.state
+      }
     }
   }
 
@@ -20,14 +58,38 @@ terraform {
   }
 }
 
+variable "state_passphrase" {
+  type        = string
+  description = "Encrypts state and plans. Password manager: \"Homelab OpenTofu state passphrase\"."
+  sensitive   = true
+}
+
+# The defaults are production's values. Other instances set them in
+# <workspace>.tfvars, see docs/systems/kubernetes.md#instances.
+variable "ingress_domain" {
+  type        = string
+  description = "Ingresses are <name>.<ingress_domain>, covered by the wildcard certificate. Resolves through unbound_static_routes in provisioning/."
+  default     = "proxy2.lan.qidux.com"
+}
+
+locals {
+  # "production" for the default workspace, else the workspace name.
+  instance = terraform.workspace == "default" ? "production" : terraform.workspace
+
+  # Written by `just metal-fetch-kubeconfig`, one file per instance.
+  kubeconfig = local.instance == "production" ? "./.kubeconfig" : "./.kubeconfig.${local.instance}"
+
+  argocd_hostname = "argocd.${var.ingress_domain}"
+}
+
 provider "helm" {
   kubernetes {
-    config_path = "./.kubeconfig"
+    config_path = local.kubeconfig
   }
 }
 
 provider "kubernetes" {
-  config_path = "./.kubeconfig"
+  config_path = local.kubeconfig
 }
 
 resource "helm_release" "cilium" {
@@ -51,7 +113,7 @@ resource "helm_release" "cilium" {
 }
 
 locals {
-  argocd_namespace = kubernetes_namespace.argocd.metadata[0].name
+  argocd_namespace   = kubernetes_namespace.argocd.metadata[0].name
   argocd_provisioner = "provisioner"
 
   argocd_rbac_policy = <<EOF
@@ -85,28 +147,17 @@ resource "helm_release" "argocd" {
 
   set {
     name  = "global.domain"
-    value = "argocd.proxy2.lan.qidux.com"
+    value = local.argocd_hostname
   }
 
   set {
-    name = "configs.cm.accounts\\.${local.argocd_provisioner}"
+    name  = "configs.cm.accounts\\.${local.argocd_provisioner}"
     value = "apiKey\\, login"
   }
 
   set {
-    name = "configs.rbac.policy\\.csv"
+    name  = "configs.rbac.policy\\.csv"
     value = replace(local.argocd_rbac_policy, ",", "\\,")
-  }
-}
-
-resource "kubernetes_secret" "argocd_wildcard_cert" {
-  metadata {
-    name = "lan-wildcard-tls"
-    namespace = local.argocd_namespace
-    annotations = {
-      "reflector.v1.k8s.emberstack.com/reflects" = "default/lan-wildcard-tls"
-      "reflector.v1.k8s.emberstack.com/reflected-version" = ""
-    }
   }
 }
 
@@ -118,7 +169,7 @@ resource "kubernetes_ingress_v1" "argocd_ingress" {
 
   spec {
     rule {
-      host = "argocd.proxy2.lan.qidux.com"
+      host = local.argocd_hostname
       http {
         path {
           path      = "/"
@@ -136,8 +187,15 @@ resource "kubernetes_ingress_v1" "argocd_ingress" {
     }
 
     tls {
-      hosts = ["argocd.proxy2.lan.qidux.com"]
+      hosts = [local.argocd_hostname]
+      # reflector copies it here from default, see wildcard_cert in
+      # cert-manager.tf.
       secret_name = "lan-wildcard-tls"
     }
   }
+}
+
+output "argocd_hostname" {
+  description = "Argo CD's hostname, for the argocd CLI."
+  value       = local.argocd_hostname
 }

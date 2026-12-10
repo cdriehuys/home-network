@@ -11,6 +11,67 @@ variable "network_cidr" {
 
 variable "zwave_vm" {
     type = string
-    description = "VM that gets the Z-Wave stick. Must match zwave_node in platform/."
+    description = "VM that gets the Z-Wave stick, or \"\" for none. Must match zwave_node in platform/."
     default = "k8s-agent-1"
+}
+
+variable "state_passphrase" {
+    type = string
+    description = "Encrypts state and plans. Password manager: \"Homelab OpenTofu state passphrase\"."
+    sensitive = true
+}
+
+# The defaults are production's values. Other instances set them in
+# <workspace>.tfvars, see docs/systems/kubernetes.md#instances.
+
+variable "vm_name_prefix" {
+    type = string
+    description = "VMs are named <prefix>-server and <prefix>-agent-N. Unique per instance."
+    default = "k8s"
+}
+
+variable "first_ip" {
+    type = number
+    description = "Host number in network_cidr of the server. Agents follow it. Must be free and outside the DHCP range."
+    default = 5
+}
+
+variable "agent_count" {
+    type = number
+    description = "Number of agent VMs."
+    default = 3
+}
+
+variable "server_cpu" {
+    type = number
+    default = 2
+}
+
+variable "server_memory" {
+    type = number
+    description = "Server RAM in MB. k3s ran out of memory at 2048 (#39)."
+    default = 4096
+}
+
+variable "server_disk" {
+    type = number
+    description = "Server disk in GB."
+    default = 40
+}
+
+variable "agent_cpu" {
+    type = number
+    default = 2
+}
+
+variable "agent_memory" {
+    type = number
+    description = "Agent RAM in MB."
+    default = 4096
+}
+
+variable "agent_disk" {
+    type = number
+    description = "Agent disk in GB."
+    default = 30
 }

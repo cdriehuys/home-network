@@ -4,12 +4,21 @@
   become: true
 
   tasks:
+    # On first boot cloud-init upgrades packages (package_upgrade in the
+    # Packer template's cloud.cfg) and holds the dpkg lock. The apt module's
+    # lock_timeout doesn't cover the upgrade below, so wait for cloud-init.
+    # rc 2 is "done, with recoverable errors" in newer cloud-init.
+    - name: Wait for cloud-init to finish
+      ansible.builtin.command: cloud-init status --wait
+      register: cloud_init_status
+      changed_when: false
+      failed_when: cloud_init_status.rc not in [0, 2]
+
     - name: Update packages
       ansible.builtin.apt:
         name: "*"
         state: latest
-        # This is run immediately after VM creation, so there may be other apt
-        # tasks holding the lock.
+        # Other apt tasks, such as apt-daily, may still hold the lock.
         lock_timeout: 300
         update_cache: true
 

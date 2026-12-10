@@ -5,8 +5,14 @@
 # Creating users and ACLs needs Realm.AllocateUser and Permissions.Modify on
 # the Terraform role (metal/README.md#proxmox-authentication).
 
+# Role and user names are global on the host, so instances other than
+# production add their name.
+locals {
+  csi_suffix = local.instance == "production" ? "" : "-${local.instance}"
+}
+
 resource "proxmox_virtual_environment_role" "csi" {
-  role_id = "CSI"
+  role_id = "CSI${local.csi_suffix}"
 
   privileges = [
     "Datastore.Allocate",
@@ -18,7 +24,7 @@ resource "proxmox_virtual_environment_role" "csi" {
 }
 
 resource "proxmox_virtual_environment_user" "csi" {
-  user_id = "kubernetes-csi@pve"
+  user_id = "kubernetes-csi${local.csi_suffix}@pve"
   comment = "Proxmox CSI plugin (platform/). Managed by Terraform."
 
   # The user's ACL lives here, not in a separate proxmox_virtual_environment_acl:
@@ -33,7 +39,7 @@ resource "proxmox_virtual_environment_user" "csi" {
 
 resource "proxmox_virtual_environment_user_token" "csi" {
   user_id               = proxmox_virtual_environment_user.csi.user_id
-  token_name            = "csi"
+  token_name            = "csi${local.csi_suffix}"
   privileges_separation = true
   comment               = "Proxmox CSI plugin. Managed by Terraform."
 }

@@ -8,6 +8,12 @@ variable "cloudflare_api_token" {
   description = "Cloudflare API token used to solve DNS challenges"
 }
 
+variable "cert_issuer" {
+  type        = string
+  description = "ClusterIssuer for the wildcard certificate. letsencrypt-staging has no useful rate limits but isn't trusted; use it only while debugging issuance."
+  default     = "letsencrypt-production"
+}
+
 locals {
   cert_manager_namespace       = "cert-manager"
   cloudflare_token_secret_name = "cloudflare-api-token-secret"
@@ -124,9 +130,20 @@ resource "kubernetes_manifest" "wildcard_cert" {
 
     spec = {
       secretName = "lan-wildcard-tls"
-      dnsNames   = ["proxy2.lan.qidux.com", "*.proxy2.lan.qidux.com"]
+      # reflector copies the secret into other namespaces. It creates the
+      # argocd copy itself whenever this secret appears or changes, so nothing
+      # depends on the certificate being issued first. App namespaces ask for
+      # their copies in their manifests, which reflection-allowed permits.
+      secretTemplate = {
+        annotations = {
+          "reflector.v1.k8s.emberstack.com/reflection-allowed"         = "true"
+          "reflector.v1.k8s.emberstack.com/reflection-auto-enabled"    = "true"
+          "reflector.v1.k8s.emberstack.com/reflection-auto-namespaces" = "argocd"
+        }
+      }
+      dnsNames = [var.ingress_domain, "*.${var.ingress_domain}"]
       issuerRef = {
-        name = "letsencrypt-production"
+        name = var.cert_issuer
         kind = "ClusterIssuer"
       }
     }

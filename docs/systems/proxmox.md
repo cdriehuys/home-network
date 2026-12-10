@@ -36,15 +36,15 @@ The code assumes all of these. Changing one means changing the linked code.
 | A TLS certificate that clients trust. Packer and Terraform verify it. | Packer [source](../../metal/packer/debian-12-bookworm.source.pkr.hcl) (`insecure_skip_tls_verify = false`) |
 | Storage IDs `local` (ISOs, CT templates) and `local-lvm` (guest disks). The installer creates both on an ext4/LVM install. A ZFS install names it `local-zfs` instead. | Packer source |
 | Bridge `vmbr0` on 192.168.1.0/24, gateway 192.168.1.1 | vm.tf, Packer source |
-| 192.168.1.5–.8 free and outside the DHCP range (k3s VMs). .63 for the host. | [metal/main.tf](../../metal/main.tf) (`cidrhost`) |
+| 192.168.1.5–.8 free and outside the DHCP range (k3s VMs). .63 for the host. Other [cluster instances](./kubernetes.md#instances) need their own range (`proof`: .9–.10). | [metal/main.tf](../../metal/main.tf) (`first_ip`), `metal/<instance>.tfvars` |
 | CPU supports `x86-64-v2-AES` | vm.tf, Packer source |
 | Root SSH from the workstation, key in the SSH agent | [metal/main.tf](../../metal/main.tf) (provider `ssh` block) |
 | `terraform@pve` user, `Terraform` role (including `Mapping.*` for the Z-Wave stick, and `Realm.AllocateUser` and `Permissions.Modify` for the CSI user) and API token | [metal/README.md](../../metal/README.md#proxmox-authentication) |
-| `kubernetes-csi@pve` user, `CSI` role and token `csi`. Terraform makes them; nothing to do by hand. | [metal/csi.tf](../../metal/csi.tf), read by [platform/storage.tf](../../platform/storage.tf) |
+| `kubernetes-csi@pve` user, `CSI` role and token `csi`, with `-<instance>` added for other cluster instances. OpenTofu makes them; nothing to do by hand. | [metal/csi.tf](../../metal/csi.tf), read by [platform/storage.tf](../../platform/storage.tf) |
 | A user and password Packer can log in with | [metal/packer/README.md](../../metal/packer/README.md#configuration) |
 | The build VM can reach the workstation on TCP 8100 (Packer's HTTP server serves the preseed) | Packer source, [packer README](../../metal/packer/README.md#packer-http-server-connection) |
-| Terraform Cloud org `cdriehuys-lan`, workspace tagged `homelab`. Its state holds the VM provisioning key. | [metal/main.tf](../../metal/main.tf) |
-| At least one template tagged `debian_12;template` before `terraform apply` | vm.tf (fails with an index error otherwise, #24) |
+| B2 bucket `cdriehuys-homelab-tofu-state`, with its key and the state passphrase in `.env` ([Backblaze B2](./backblaze-b2.md#opentofu-state-bucket)). `metal/` state holds the VM provisioning key. Production's state is in Terraform Cloud org `cdriehuys-lan` (workspace tagged `homelab`) until #49 moves it. | [metal/main.tf](../../metal/main.tf) (`backend "s3"`) |
+| At least one template tagged `debian_12;template` before `tofu apply` | vm.tf (fails with an index error otherwise, #24) |
 
 ## Bootstrap from bare metal
 

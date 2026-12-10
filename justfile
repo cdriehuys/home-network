@@ -1,6 +1,14 @@
 # .env holds the B2 key and the OpenTofu state passphrase (see .env.example).
 set dotenv-load
 
+# The cluster instance is the OpenTofu workspace: unset for production,
+# TF_WORKSPACE=proof for the proof. See docs/systems/kubernetes.md#instances.
+workspace := env("TF_WORKSPACE", "")
+# The instance's <workspace>.tfvars, in the stack directory.
+var_file := if workspace == "" { "" } else { "-var-file=" + workspace + ".tfvars" }
+# Written by metal-fetch-kubeconfig, read by platform/ and the k8s recipes.
+kubeconfig := if workspace == "" { "platform/.kubeconfig" } else { "platform/.kubeconfig." + workspace }
+
 # Show available recipes
 default:
     @just --list
@@ -17,11 +25,12 @@ metal: metal-provision metal-configure
 
 # Provision Proxmox VMs
 [group('metal')]
-metal-provision:
+metal-provision: _not-production
     #!/usr/bin/env bash
+    set -euo pipefail
     pushd ./metal
-    terraform init
-    terraform apply
+    tofu init
+    tofu apply {{ var_file }}
 
 # Configure VMs using Ansible
 [group('metal')]
@@ -35,11 +44,13 @@ metal-configure: && metal-fetch-kubeconfig
     trap 'cleanup' EXIT
 
     pushd ./metal
-    terraform output -raw provisioning_key_private > "${key_file}"
+    tofu output -raw provisioning_key_private > "${key_file}"
 
+    # Other instances skip the node-exporter play on pve and the DNS Pis.
     ansible-playbook \
         --private-key "${key_file}" \
         --inventory ./inventory \
+        {{ if workspace == "" { "" } else { "--limit k8s" } }} \
         site.yml
 
 # Fetch the Kubernetes config file
@@ -48,7 +59,7 @@ metal-fetch-kubeconfig:
     #!/usr/bin/env bash
     set -euf
 
-    auth_check="$(kubectl auth can-i get pods || true)"
+    auth_check="$(KUBECONFIG={{ kubeconfig }} kubectl auth can-i get pods 2>/dev/null || true)"
     if [[ "${auth_check}" = "yes" ]]; then
         echo "Valid Kubernetes config already present"
         exit 0
@@ -62,11 +73,12 @@ metal-fetch-kubeconfig:
     trap 'cleanup' EXIT
 
     pushd ./metal
-    terraform output -raw provisioning_key_private > "${key_file}"
+    tofu output -raw provisioning_key_private > "${key_file}"
 
     ansible-playbook \
         --private-key "${key_file}" \
         --inventory ./inventory \
+        --extra-vars "kubeconfig_dest=../{{ kubeconfig }}" \
         download-kubeconfig.yml
 
 
@@ -82,10 +94,10 @@ ssh vm:
     trap 'cleanup' EXIT
 
     pushd ./metal
-    terraform output -raw provisioning_key_private > "${key_file}"
+    tofu output -raw provisioning_key_private > "${key_file}"
     chmod 600 "${key_file}"
 
-    vms="$(terraform output -json vms)"
+    vms="$(tofu output -json vms)"
     ip="$(echo "${vms}" | jq -r '.["{{ vm }}"]')"
 
     if [[ "${ip}" = "null" ]]; then
@@ -101,22 +113,23 @@ ssh vm:
 give-me-the-public-key:
     #!/usr/bin/env bash
     pushd ./metal > /dev/null
-    terraform output -raw provisioning_key_public
+    tofu output -raw provisioning_key_public
 
 # Output the private key used for provisioning
 [group('metal')]
 give-me-the-private-key:
     #!/usr/bin/env bash
     pushd ./metal > /dev/null
-    terraform output -raw provisioning_key_private
+    tofu output -raw provisioning_key_private
 
 # Provision the platform used to run applications
 [group('platform')]
-platform: metal-fetch-kubeconfig
+platform: _not-production metal-fetch-kubeconfig
     #!/usr/bin/env bash
+    set -euo pipefail
     pushd ./platform
-    terraform init
-    terraform apply
+    tofu init
+    tofu apply {{ var_file }}
 
 # Reset the initial Argo CD password
 [group('platform')]
@@ -124,7 +137,8 @@ reset-initial-argocd-password: metal-fetch-kubeconfig
     #!/usr/bin/env bash
     set -euf
 
-    export ARGOCD_SERVER=argocd.proxy2.lan.qidux.com:443
+    export KUBECONFIG={{ kubeconfig }}
+    export ARGOCD_SERVER="$(tofu -chdir=platform output -raw argocd_hostname):443"
     initial_password="$(kubectl -n argocd get secret argocd-initial-admin-secret -o jsonpath="{.data.password}" | base64 -d)"
     argocd account update-password \
         --account admin \
@@ -147,7 +161,7 @@ apps:
 ha-check-config:
     #!/usr/bin/env bash
     set -euo pipefail
-    export KUBECONFIG=platform/.kubeconfig
+    export KUBECONFIG={{ kubeconfig }}
     image="$(grep -m1 -o 'ghcr.io/home-assistant/home-assistant:[^[:space:]]*' apps/home-assistant/deployment.yaml)"
     # A throwaway pod, so it runs wherever kubectl works. The first run pulls
     # the image (about 1.5 GB). The exit code is 0 even for a bad config, so
@@ -166,18 +180,18 @@ ha-check-config:
 # Collect Kubernetes cluster facts into a report file (read-only)
 [group('k8s')]
 k8s-report out='k8s-report.txt':
-    KUBECONFIG=platform/.kubeconfig sh scripts/k8s-cluster-report.sh > {{ out }}
+    KUBECONFIG={{ kubeconfig }} sh scripts/k8s-cluster-report.sh > {{ out }}
     @echo "Wrote {{ out }}. It has internal IPs and names: don't commit it."
 
 # List Proxmox CSI volumes nothing uses; --delete removes them, asking for each
 [group('k8s')]
 k8s-prune-volumes *args:
-    KUBECONFIG=platform/.kubeconfig bash scripts/prune-pvc-disks.sh {{ args }}
+    KUBECONFIG={{ kubeconfig }} bash scripts/prune-pvc-disks.sh {{ args }}
 
 # Stop an app and copy its volume into a new PVC on the proxmox StorageClass
 [group('k8s')]
 k8s-move-volume namespace deployment old new size *app:
-    KUBECONFIG=platform/.kubeconfig bash scripts/move-pvc.sh {{ namespace }} {{ deployment }} {{ old }} {{ new }} {{ size }} {{ app }}
+    KUBECONFIG={{ kubeconfig }} bash scripts/move-pvc.sh {{ namespace }} {{ deployment }} {{ old }} {{ new }} {{ size }} {{ app }}
 
 # Collect Proxmox host facts into a report file (read-only)
 [group('metal')]
@@ -199,6 +213,16 @@ b2 *args:
 [group('state')]
 tofu dir *args:
     tofu -chdir={{ dir }} {{ args }}
+
+# Until #49 moves production's state to B2, its state there is empty: an
+# apply would plan a second production cluster on the same names and IPs.
+[private]
+_not-production:
+    #!/usr/bin/env bash
+    if [[ -z "${TF_WORKSPACE:-}" ]]; then
+        echo "Refusing to run without TF_WORKSPACE: production's state isn't in B2 yet (#49)." >&2
+        exit 1
+    fi
 
 # Collect TrueNAS disk diagnostics into a report file (read-only)
 [group('nas')]

@@ -13,14 +13,56 @@ READMEs next to the code; this page links to them.
 * **Diagnostics:** `just k8s-report` collects the live facts on this page in
   one read-only run ([script](../../scripts/k8s-cluster-report.sh)). It lists
   secret names but not their contents. Don't commit the output.
-* **Code:** three layers, applied in order. Each is its own Terraform Cloud
-  workspace in org `cdriehuys-lan`.
+* **Code:** three layers, applied in order. `metal/` and `platform/` are
+  OpenTofu stacks with state in B2
+  ([ADR 0010](../decisions/0010-opentofu-state-in-b2.md)), one workspace per
+  cluster instance ([Instances](#instances)). `apps/` is still Terraform with
+  state in Terraform Cloud, org `cdriehuys-lan`.
 
-| Layer | Directory | Makes | Workspace |
-|-------|-----------|-------|-----------|
-| Metal | [`metal/`](../../metal/) | VMs (Terraform), k3s (Ansible) | tagged `homelab` |
-| Platform | [`platform/`](../../platform/) | Cilium, Argo CD, cert-manager, reflector, Proxmox CSI, SMB CSI driver, NFS volumes | `homelab-platform` |
-| Apps | [`apps/`](../../apps/) | One Argo CD Application per app | `homelab-apps` |
+| Layer | Directory | Makes | State |
+|-------|-----------|-------|-------|
+| Metal | [`metal/`](../../metal/) | VMs (OpenTofu), k3s (Ansible) | B2 `metal/terraform.tfstate` |
+| Platform | [`platform/`](../../platform/) | Cilium, Argo CD, cert-manager, reflector, Proxmox CSI, SMB CSI driver, NFS volumes | B2 `platform/terraform.tfstate` |
+| Apps | [`apps/`](../../apps/) | One Argo CD Application per app | Terraform Cloud `homelab-apps` |
+
+Production's `metal` and `platform` state is still in Terraform Cloud, and
+their default workspaces in B2 are empty until #49 moves it. So `just metal`
+and `just platform` refuse to run without `TF_WORKSPACE`.
+
+## Instances
+
+One code base makes more than one cluster: each instance is an OpenTofu
+workspace of `metal/` and `platform/`, picked with `TF_WORKSPACE`.
+Production is the `default` workspace and uses the variable defaults. Any
+other instance has `<workspace>.tfvars` in both stacks, which the `justfile`
+passes. `proof` is the one committed so far, a throwaway for testing
+([runbook](../runbooks/k8s-throwaway-instance.md)).
+
+Instances share the Proxmox host, the LAN and the DNS Pis, so these differ
+per instance:
+
+| What | Production | `proof` | Set by |
+|------|------------|---------|--------|
+| VM names | `k8s-server`, `k8s-agent-N` | `proof-server`, `proof-agent-1` | `vm_name_prefix` |
+| IPs | .5–.8 | .9–.10 | `first_ip`, `agent_count` |
+| Proxmox CSI role, user, token | `CSI`, `kubernetes-csi@pve`, `csi` | `CSI-proof`, `kubernetes-csi-proof@pve`, `csi-proof` | the workspace name ([csi.tf](../../metal/csi.tf)) |
+| Z-Wave USB mapping | `zwave`, on `k8s-agent-1` | none | `zwave_vm` (metal), `zwave_node` (platform) |
+| Ingress domain | `proxy2.lan.qidux.com` | `proof.lan.qidux.com` | `ingress_domain` |
+| Kubeconfig | `platform/.kubeconfig` | `platform/.kubeconfig.proof` | the workspace name |
+| State | `<stack>/terraform.tfstate` | `env:/proof/<stack>/terraform.tfstate` | the workspace name |
+
+* `platform/` reads metal's outputs from the same workspace.
+* An ingress domain resolves only once it has an `unbound_static_routes`
+  entry with the instance's node IPs
+  ([dns.yml](../../provisioning/group_vars/dns/dns.yml)). A redirect zone
+  hides any LAN host with the same name.
+* Each instance gets its own wildcard certificate from `cert_issuer`,
+  `letsencrypt-production` by default. The names differ per instance, so
+  rebuilding one instance doesn't count against another's duplicate-certificate
+  limit (5 per week).
+* For another instance, the `k8s-*`, `ha-check-config` and
+  `reset-initial-argocd-password` recipes use that instance's kubeconfig, and
+  `metal-configure` limits Ansible to the k3s VMs.
 
 ## Topology
 
@@ -56,7 +98,7 @@ there is no HA: one control-plane node, one disk.
 | Cilium | chart 1.17.0 | [platform/main.tf](../../platform/main.tf) | CNI. Namespace `cilium`, 1 operator replica, Prometheus metrics on. |
 | Argo CD | chart `argo-cd` 7.6.9 | [platform/main.tf](../../platform/main.tf) | Namespace `argocd`. Server runs `--insecure`; TLS ends at the ingress. Local account `provisioner` (API key + login, `role:admin`) is what `apps/` uses. |
 | cert-manager | v1.17.2 | [platform/cert-manager.tf](../../platform/cert-manager.tf) | ClusterIssuers `letsencrypt-production` and `letsencrypt-staging`, Cloudflare DNS-01. Issues `lan-wildcard-tls` in `default` for `proxy2.lan.qidux.com` and `*.proxy2.lan.qidux.com`. |
-| reflector | v9.1.37 | [platform/cert-manager.tf](../../platform/cert-manager.tf) | Copies `default/lan-wildcard-tls` into other namespaces. Today only `argocd` asks for it in platform/; app namespaces do it in their manifests. |
+| reflector | v9.1.37 | [platform/cert-manager.tf](../../platform/cert-manager.tf) | Copies `default/lan-wildcard-tls` into other namespaces, using annotations the Certificate's `secretTemplate` puts on the source. It creates the `argocd` copy itself (auto-reflection) whenever the source appears or changes. App namespaces ask for their copies in their manifests; `reflection-allowed` permits that. A namespace without a filled copy gets Traefik's self-signed default certificate. |
 | sealed-secrets | chart 2.17.0 | Argo CD app [apps/sealed-secrets](../../apps/sealed-secrets/) | Controller `sealed-secrets` in `kube-system`, not the chart's usual `sealed-secrets-controller`, so `kubeseal` needs `--controller-name sealed-secrets`. Chart repo is `https://bitnami.github.io/sealed-secrets`. Key renewal is off; the keys are backed up ([Sealing keys](#sealing-keys)). |
 | Traefik | 2.11.18 (chart 27.0.201+up27.0.2) | k3s built-in, values in [metal/manifests/traefik-config.yaml](../../metal/manifests/traefik-config.yaml) | The only IngressClass. servicelb exposes ports 80 and 443 on all four node IPs (.5–.8). Port 80 redirects every request to HTTPS (301 for GET, 308 for other methods). See [Traefik settings](#traefik-settings). |
 | csi-driver-smb | chart 1.20.4 | [platform/storage.tf](../../platform/storage.tf) | Namespace `kube-system`: one controller, plus a node pod on every node. Static PVs only, no StorageClass. See [SMB shares](#smb-shares). |
@@ -75,7 +117,7 @@ k3s installs Traefik itself. Its chart values are overridden by the
 * **Deployed by:** [site.yml](../../metal/site.yml), which copies the file to
   `/var/lib/rancher/k3s/server/manifests/` on the server. k3s applies that
   directory on its own and redeploys Traefik when the file changes.
-* **Without Ansible** (it reads the SSH key from Terraform):
+* **Without Ansible** (it reads the SSH key from `metal/` outputs):
   `kubectl apply -f metal/manifests/traefik-config.yaml` gives the same
   result. Run `just metal-configure` later so the file is also on the server.
 * **Check:** `curl -sI http://argocd.proxy2.lan.qidux.com` returns `308` (a HEAD request) with
@@ -195,7 +237,7 @@ are manual. Epic #19 removes them; each one links its issue.
    * `ansible-galaxy install -r requirements.yml`
    * `provisioning/.vault_password`, for the k3s join token
      ([Join token](#join-token)). The devcontainer points Ansible at it.
-   * `terraform login` for Terraform Cloud org `cdriehuys-lan`
+   * `terraform login` for Terraform Cloud org `cdriehuys-lan`, for `apps/`
    * `.env` for OpenTofu: copy [`.env.example`](../../.env.example) and fill
      in the B2 state key ("Homelab OpenTofu state B2 key") and the state
      passphrase ("Homelab OpenTofu state passphrase") from the password
@@ -206,29 +248,28 @@ are manual. Epic #19 removes them; each one links its issue.
      ([metal/README.md](../../metal/README.md#proxmox-authentication)).
      `email` and `cloudflare_api_token` go in `platform/local.auto.tfvars`,
      and `argocd_server` and `argocd_token` in `apps/local.auto.tfvars`. All
-     three files are gitignored. The workspaces use local execution, so
-     Terraform Cloud holds only state, not variables. Without the files,
-     Terraform prompts for each value. On 2026-12-08 the platform and apps
+     three files are gitignored. State backends hold no variables. Without
+     the files, OpenTofu and Terraform prompt for each value. On 2026-12-08 the platform and apps
      files weren't on the workstation:
      * `cloudflare_api_token`: the live copy is in the cluster, in secret
        `cloudflare-api-token-secret` in `cert-manager`.
      * `argocd_token`: make a new one in step 9.
      * `argocd_server`: `argocd.proxy2.lan.qidux.com:443`.
-   * `terraform login` comes first: the kubeconfig fetch and `just ssh` read
-     Terraform outputs.
+   * `.env` comes first: the kubeconfig fetch and `just ssh` read
+     `metal/` outputs from B2.
 3. `just create-vm-template`, if no template tagged `debian_12;template`
    exists (#24).
-4. `just metal`: `metal-provision` (Terraform makes the VMs), then
+4. `just metal`: `metal-provision` (OpenTofu makes the VMs), then
    `metal-configure` (Ansible installs k3s), then `metal-fetch-kubeconfig`.
 5. **Kubeconfig handoff:** step 4 writes `platform/.kubeconfig` and points
-   it at the server IP. `platform/` Terraform reads that file directly.
+   it at the server IP. `platform/` reads that file directly.
    Everything else uses your default kubeconfig, so for `kubectl` and step 8
    run `export KUBECONFIG=$PWD/platform/.kubeconfig`. Check the fetch really
    ran (see [Quirks](#quirks)).
 6. **`just platform`, in two passes (unverified, #26 confirms it):**
    1. Comment out the three `kubernetes_manifest` resources in
       [cert-manager.tf](../../platform/cert-manager.tf) (both ClusterIssuers
-      and `wildcard_cert`). Terraform can't plan them until cert-manager's
+      and `wildcard_cert`). OpenTofu can't plan them until cert-manager's
       CRDs exist (#20).
    2. `just platform`. If it fails because the `cert-manager` or `argocd`
       namespace doesn't exist yet, run it again (#21).
@@ -296,7 +337,8 @@ only at startup. It seals new secrets with the newest key.
 
 ## Kubeconfig
 
-* `platform/.kubeconfig` is the k3s admin config (`/etc/rancher/k3s/k3s.yaml`)
+* `platform/.kubeconfig` (`.kubeconfig.<workspace>` for other
+  [instances](#instances)) is the k3s admin config (`/etc/rancher/k3s/k3s.yaml`)
   with `127.0.0.1` replaced by the server IP
   ([download-kubeconfig.yml](../../metal/download-kubeconfig.yml)). It's in
   `.gitignore`.
@@ -329,7 +371,7 @@ restart the server with the new token before step 2, it won't start.
 2. On the server: `sudo k3s token rotate --token <old> --new-token <new>`.
 3. Put the new token in the vault: `ansible-vault edit metal/group_vars/all/vault.yml`.
 4. Write it to the nodes. From `metal/`, with the key from
-   `terraform output -raw provisioning_key_private` (as `just metal-configure`
+   `tofu output -raw provisioning_key_private` (as `just metal-configure`
    does). Don't run all of `site.yml`: it also upgrades every package.
 
    ```shell
@@ -351,24 +393,28 @@ restart the server with the new token before step 2, it won't start.
 
 ## Quirks
 
-* **`metal-fetch-kubeconfig` can skip the fetch.** It checks
-  `kubectl auth can-i get pods` against your *default* kubeconfig, not
-  `platform/.kubeconfig`. If any default context works, it exits early and
-  leaves a stale `platform/.kubeconfig`. Fix: delete the file and run
-  `KUBECONFIG=platform/.kubeconfig just metal-fetch-kubeconfig`.
+* **`metal-fetch-kubeconfig` skips the fetch if the instance's kubeconfig
+  works.** It checks `kubectl auth can-i get pods` with that file. To fetch
+  again anyway, delete the file first.
+* **A second `tofu apply` in `metal/` can try to shrink the disks.** On the
+  first `proof` build (2026-12-10), the run right after creating the VMs
+  failed with "can't shrink disks". The next run planned no changes. Cause
+  unknown; run it again.
 * **Hidden ordering in platform/.** `wildcard_cert` has no `depends_on` on
-  cert-manager, and the `argocd` copy of `lan-wildcard-tls` relies on
-  reflector without declaring it (#20, #21).
+  cert-manager (#20, #21).
+* **A copy made before its source stays empty.** reflector fills a copy
+  that asks for `default/lan-wildcard-tls` (the `reflects` annotation) when
+  the copy changes or reflector starts, not when the source appears later.
+  On a new cluster, an app's copy can be created before the certificate is
+  issued. Fix: `kubectl -n default rollout restart deploy/reflector`.
 * **A push to `main` deploys.** Apps track `HEAD` with auto-sync and prune,
   so deleting a directory under `apps/` deletes the workload.
-* **`just platform` always plans one in-place change:** it clears reflector's
-  annotations on `argocd/lan-wildcard-tls`. The certificate data isn't
-  touched, and reflector copies it again. Harmless.
 * **Node labels from platform/ each have their own field manager.** Two
   `kubernetes_labels` on one node with the same manager remove each other's
   labels on apply. Give a new one its own `field_manager`.
-* **`letsencrypt-staging` is unused.** It's there for testing issuance
-  without rate limits.
+* **`letsencrypt-staging` is for debugging issuance.** It has no useful
+  rate limits, but browsers and the `argocd` CLI don't trust it. Set
+  `cert_issuer` to it only while issuance fails.
 * **zwave-js is pinned to the Z-Wave stick's node.** Draining `k8s-agent-1`
   leaves it `Pending`. To move the stick, follow
   [Move the Z-Wave stick](./home-assistant.md#move-the-z-wave-stick-to-another-node).

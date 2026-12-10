@@ -37,7 +37,7 @@ chmod 600 ~provisioning/.ssh/authorized_keys
 
 ## Proxmox Authentication
 
-Proxmox provisioning is performed through Terraform. In order to authenticate
+Proxmox provisioning is performed through OpenTofu. In order to authenticate
 with Proxmox, a provisioning user must be created. This can be done through the
 UI, or through the following shell commands (excerpted from [the Terraform
 provider][terraform-proxmox]):
@@ -56,7 +56,7 @@ before they were added needs them appended:
 pveum role modify Terraform -privs "Mapping.Audit Mapping.Modify Mapping.Use" -append 1
 ```
 
-`Realm.AllocateUser` and `Permissions.Modify` let Terraform create the Proxmox
+`Realm.AllocateUser` and `Permissions.Modify` let OpenTofu create the Proxmox
 CSI plugin's user, token and ACLs ([csi.tf](./csi.tf)). A role made before they
 were added needs them appended:
 

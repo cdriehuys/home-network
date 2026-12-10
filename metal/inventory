@@ -34,7 +34,8 @@ BASE_INVENTORY = {
 
 
 def read_vm_info() -> dict[str]:
-    output = subprocess.check_output(["terraform", "output", "-json", "vms"])
+    # Runs in the workspace TF_WORKSPACE selects, so it lists that instance's VMs.
+    output = subprocess.check_output(["tofu", "output", "-json", "vms"])
     logger.debug("Received VM info: %s", output)
 
     return json.loads(output)
@@ -44,11 +45,11 @@ def vms_as_inventory(vms: dict[str]) -> dict[str, dict]:
     return {
         "k8s_server": {
             "children": [],
-            "hosts": [vms["k8s-server"]]
+            "hosts": [ip for vm, ip in vms.items() if vm.endswith("-server")]
         },
         "k8s_agents": {
             "children": [],
-            "hosts": [ip for vm, ip in vms.items() if vm.startswith("k8s-agent")]
+            "hosts": [ip for vm, ip in vms.items() if "-agent-" in vm]
         },
     }
 

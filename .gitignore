@@ -14,7 +14,7 @@ tfplan
 .vault_password
 
 # Kubeconfig with credentials
-.kubeconfig
+.kubeconfig*
 
 # Ad-hoc NAS diagnostic reports
 nas-report*.txt
