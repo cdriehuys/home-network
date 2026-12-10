@@ -132,8 +132,14 @@ of Z-Wave downtime. Devices keep their own state, but HA can't control them.
 
 3. **Check the device:** `just ssh NEW`, then `ls -l /dev/serial/by-id/`.
 
-4. **Turn Argo back on.** Running `just apps` restores the sync policy from
-   Terraform. Argo then scales zwave-js back to its replica count in git. The
+4. **Turn Argo back on:**
+
+   ```sh
+   kubectl -n argocd patch application zwave-js --type merge \
+     -p '{"spec":{"syncPolicy":{"automated":{"prune":true,"selfHeal":true}}}}'
+   ```
+
+   Argo then scales zwave-js back to its replica count in git. The
    pod starts on `NEW`, and the CSI plugin moves the store's disk there.
 
 5. **Check:** zwave-js-ui shows the controller and every node, HA's Z-Wave JS

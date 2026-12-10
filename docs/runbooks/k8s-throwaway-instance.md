@@ -30,7 +30,10 @@ names, IPs, state and kubeconfigs stay apart.
    run `just metal` again, up to twice (see
    [Quirks](../systems/kubernetes.md#quirks)).
 2. `just platform`, in one pass. Create the platform workspace the same way
-   as in step 1, if needed.
+   as in step 1, if needed. Its root Argo CD Application syncs only the apps
+   in `apps_include` (`homepage` for `proof`). To test Applications in a
+   branch that isn't merged, push it and run
+   `TF_VAR_apps_revision=<branch> just platform`.
 3. Point `kubectl` at the instance: `export KUBECONFIG=$PWD/platform/.kubeconfig.proof`.
 4. DNS: add an entry to `unbound_static_routes` in
    [provisioning/group_vars/dns/dns.yml](../../provisioning/group_vars/dns/dns.yml)
@@ -47,6 +50,9 @@ names, IPs, state and kubeconfigs stay apart.
    Then run `ansible-playbook provisioning/dns.yml` from `provisioning/`.
 
 ## Verify
+
+* `kubectl -n argocd get applications`: `root` and `homepage`, both `Synced`
+  and `Healthy`.
 
 * `kubectl get nodes`: every node `Ready`.
 * `kubectl -n cilium get pods`: all `Running`.
@@ -86,12 +92,17 @@ names, IPs, state and kubeconfigs stay apart.
 Do every step: the instance shares the Proxmox host, B2 and the DNS Pis with
 production.
 
-1. `kubectl delete pod/proof-pvc pvc/proof-pvc`, then
+1. Delete the apps while Argo CD still runs:
+   `kubectl -n argocd delete application root`, then
+   `kubectl -n argocd delete application --all`. Each app's finalizer
+   needs Argo CD to delete its workloads. After `destroy` removes Argo CD,
+   nothing clears the finalizer and the `argocd` namespace hangs.
+2. `kubectl delete pod/proof-pvc pvc/proof-pvc`, then
    `just k8s-prune-volumes --delete`. The class is `Retain`, and the
    `vm-9999-pvc-*` disk isn't part of any VM, so destroying the VMs leaves it.
-2. `just tofu platform destroy -var-file=proof.tfvars`, then
+3. `just tofu platform destroy -var-file=proof.tfvars`, then
    `just tofu metal destroy -var-file=proof.tfvars`.
-3. Remove the DNS entry from `dns.yml`. The role doesn't delete files for
+4. Remove the DNS entry from `dns.yml`. The role doesn't delete files for
    removed routes, so delete it on both Pis too. The Pis take the `ansible`
    user, as in `provisioning/dns.yml`:
 
@@ -100,7 +111,7 @@ production.
    ansible dns -i provisioning/inventory.yml -u ansible -b -m service -a 'name=unbound state=restarted'
    ```
 
-4. Delete the workspaces and the kubeconfig:
+5. Delete the workspaces and the kubeconfig:
 
    ```shell
    unset TF_WORKSPACE
@@ -109,7 +120,7 @@ production.
    rm platform/.kubeconfig.proof
    ```
 
-5. Check on the host that nothing is left: no `proof-*` VMs (`qm list`), no
+6. Check on the host that nothing is left: no `proof-*` VMs (`qm list`), no
    `vm-9999-pvc-*` disk with no PV (`just k8s-prune-volumes` with production's
    kubeconfig), and no `CSI-proof` role, `kubernetes-csi-proof@pve` user or
    token (`pveum role list`, `pveum user list`). Start Plex again if you

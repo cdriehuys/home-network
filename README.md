@@ -22,24 +22,25 @@ Infrastructure is managed in three layers:
    could run just as well on an AWS-managed Kubernetes cluster as it does in my
    homelab environment.
 
-The infrastructure is provisioned layer by layer. Each one is its own Terraform
-root and has a `just` recipe of the same name. Run them in order. Each layer needs the one before it.
+The infrastructure is provisioned layer by layer, in order. Each layer needs
+the one before it.
 
 1. **Metal** (`just metal`): Packer builds a Debian VM template on the
-   Proxmox host. Terraform clones it into the k3s server and agent VMs, then
+   Proxmox host. OpenTofu clones it into the k3s server and agent VMs, then
    Ansible installs k3s on them and fetches the kubeconfig.
 2. **Platform** (`just platform`): what every app relies on, installed into
    the bare cluster: the Cilium network, cert-manager and the wildcard
-   certificate, storage (NFS volumes and the Proxmox CSI driver), and Argo CD.
-3. **Apps** (`just apps`): each app is a folder of Kubernetes manifests under
-   `apps/`, listed in [`apps/vars.tf`](./apps/vars.tf). Terraform registers
-   one Argo CD application for each, and from then on Argo CD deploys the
-   manifests and keeps the cluster in sync with git.
+   certificate, storage (NFS volumes and the Proxmox CSI driver), and Argo CD with the root
+   Application that deploys the apps.
+3. **Apps** (no recipe): each app is a folder of Kubernetes manifests under
+   `apps/`, with an Argo CD Application next to it in `apps/<name>.yaml`.
+   Platform's root Application syncs those, and from then on Argo CD deploys
+   the manifests and keeps the cluster in sync with git.
 
 The Kubernetes systems page has the
 [full bootstrap order](./docs/systems/kubernetes.md#bootstrap-from-zero).
 
-* [`metal/`](./metal/README.md): Proxmox VM templates (Packer) and VMs (Terraform)
+* [`metal/`](./metal/README.md): Proxmox VM templates (Packer) and VMs (OpenTofu)
 * [`platform/`](./platform/): the Kubernetes cluster's platform components
 * [`apps/`](./apps/): the apps Argo CD deploys to the cluster
 * [`provisioning/`](./provisioning/README.md): Ansible for the Raspberry Pis

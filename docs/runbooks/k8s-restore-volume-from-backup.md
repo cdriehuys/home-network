@@ -64,8 +64,8 @@ disk into place under its old name. The PV and PVC don't change.
    lvrename pve vm-<spare>-disk-N vm-9999-pvc-<uid>
    ```
 
-6. Start the app and turn auto-sync back on, with the same settings Terraform
-   gives it:
+6. Start the app and turn auto-sync back on, with the settings in
+   `apps/<name>.yaml`:
 
    ```shell
    kubectl -n <namespace> scale deploy <deployment> --replicas=1

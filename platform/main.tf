@@ -113,12 +113,7 @@ resource "helm_release" "cilium" {
 }
 
 locals {
-  argocd_namespace   = kubernetes_namespace.argocd.metadata[0].name
-  argocd_provisioner = "provisioner"
-
-  argocd_rbac_policy = <<EOF
-g, ${local.argocd_provisioner}, role:admin
-EOF
+  argocd_namespace = kubernetes_namespace.argocd.metadata[0].name
 }
 
 resource "kubernetes_namespace" "argocd" {
@@ -148,16 +143,6 @@ resource "helm_release" "argocd" {
   set {
     name  = "global.domain"
     value = local.argocd_hostname
-  }
-
-  set {
-    name  = "configs.cm.accounts\\.${local.argocd_provisioner}"
-    value = "apiKey\\, login"
-  }
-
-  set {
-    name  = "configs.rbac.policy\\.csv"
-    value = replace(local.argocd_rbac_policy, ",", "\\,")
   }
 }
 

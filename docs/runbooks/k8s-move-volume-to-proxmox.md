@@ -36,7 +36,7 @@ name, and the data is copied into it while the app is stopped.
    ([script](../../scripts/move-pvc.sh)). It ends by printing the size and
    entry count of both volumes. The counts should match.
 3. Commit and push.
-4. Turn auto-sync back on, with the same settings Terraform gives it, then
+4. Turn auto-sync back on, with the settings in `apps/<name>.yaml`, then
    start the app:
 
    ```shell

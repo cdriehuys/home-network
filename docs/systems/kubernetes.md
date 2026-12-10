@@ -13,20 +13,24 @@ READMEs next to the code; this page links to them.
 * **Diagnostics:** `just k8s-report` collects the live facts on this page in
   one read-only run ([script](../../scripts/k8s-cluster-report.sh)). It lists
   secret names but not their contents. Don't commit the output.
-* **Code:** three layers, applied in order. `metal/` and `platform/` are
-  OpenTofu stacks with state in B2
-  ([ADR 0010](../decisions/0010-opentofu-state-in-b2.md)), one workspace per
-  cluster instance ([Instances](#instances)). `apps/` is still Terraform with
-  state in Terraform Cloud, org `cdriehuys-lan`.
+* **Code:** three layers. `metal/` and `platform/` are OpenTofu stacks with
+  state in B2 ([ADR 0010](../decisions/0010-opentofu-state-in-b2.md)), one
+  workspace per cluster instance ([Instances](#instances)). `apps/` is plain
+  manifests that Argo CD syncs from git; `platform/` installs the root
+  Application that points at it
+  ([ADR 0012](../decisions/0012-argocd-app-of-apps.md)).
 
 | Layer | Directory | Makes | State |
 |-------|-----------|-------|-------|
 | Metal | [`metal/`](../../metal/) | VMs (OpenTofu), k3s (Ansible) | B2 `metal/terraform.tfstate` |
-| Platform | [`platform/`](../../platform/) | Cilium, Argo CD, cert-manager, reflector, Proxmox CSI, SMB CSI driver, NFS volumes | B2 `platform/terraform.tfstate` |
-| Apps | [`apps/`](../../apps/) | One Argo CD Application per app | Terraform Cloud `homelab-apps` |
+| Platform | [`platform/`](../../platform/) | Cilium, Argo CD and its root Application, cert-manager, reflector, Proxmox CSI, SMB CSI driver, NFS volumes | B2 `platform/terraform.tfstate` |
+| Apps | [`apps/`](../../apps/) | One Argo CD Application per app (`apps/<name>.yaml`) and the app's manifests (`apps/<name>/`) | git, synced by Argo CD |
 
-The current production cluster's `metal` and `platform` state is in
-Terraform Cloud, and nothing runs against it. Their default workspaces in B2
+The current production cluster's `metal`, `platform` and Argo CD
+Application state is in Terraform Cloud, and nothing runs against it. It has
+no root Application: its Applications were made by an `apps/` Terraform
+stack, and each one syncs `apps/<name>/` from `HEAD`. So a change inside an
+app's directory reaches it, and new or changed `apps/<name>.yaml` files don't. Their default workspaces in B2
 are empty: the replacement cluster is built into them instead of the state
 being moved ([ADR 0011](../decisions/0011-replace-dont-migrate-cluster.md)).
 So `just metal` and `just platform` refuse to run without `TF_WORKSPACE`.
@@ -50,6 +54,8 @@ per instance:
 | Proxmox CSI role, user, token | `CSI`, `kubernetes-csi@pve`, `csi` | `CSI-proof`, `kubernetes-csi-proof@pve`, `csi-proof` | the workspace name ([csi.tf](../../metal/csi.tf)) |
 | Z-Wave USB mapping | `zwave`, on `k8s-agent-1` | none | `zwave_vm` (metal), `zwave_node` (platform) |
 | Ingress domain | `proxy2.lan.qidux.com` | `proof.lan.qidux.com` | `ingress_domain` |
+| Apps the root Application syncs | all `apps/*.yaml` | `homepage.yaml` | `apps_include` |
+| Private apps | yes | none | `private_apps_repo` |
 | Kubeconfig | `platform/.kubeconfig` | `platform/.kubeconfig.proof` | the workspace name |
 | State | `<stack>/terraform.tfstate` | `env:/proof/<stack>/terraform.tfstate` | the workspace name |
 
@@ -98,7 +104,7 @@ there is no HA: one control-plane node, one disk.
 | Component | Version | Installed by | Notes |
 |-----------|---------|--------------|-------|
 | Cilium | chart 1.17.0 | [platform/main.tf](../../platform/main.tf) | CNI. Namespace `cilium`, 1 operator replica, Prometheus metrics on. |
-| Argo CD | chart `argo-cd` 7.6.9 | [platform/main.tf](../../platform/main.tf) | Namespace `argocd`. Server runs `--insecure`; TLS ends at the ingress. Local account `provisioner` (API key + login, `role:admin`) is what `apps/` uses. |
+| Argo CD | chart `argo-cd` 7.6.9 | [platform/main.tf](../../platform/main.tf) | Namespace `argocd`. Server runs `--insecure`; TLS ends at the ingress. The root Application `root` comes from chart `argocd-apps` 2.0.10 ([platform/apps.tf](../../platform/apps.tf)); see [Apps](#apps). |
 | cert-manager | v1.17.2 | [platform/cert-manager.tf](../../platform/cert-manager.tf) | ClusterIssuers `letsencrypt-production` and `letsencrypt-staging`, Cloudflare DNS-01. They and the wildcard Certificate come from the local chart [platform/charts/certificates](../../platform/charts/certificates/) (release `certificates` in `cert-manager`). Issues `lan-wildcard-tls` in `default` for `proxy2.lan.qidux.com` and `*.proxy2.lan.qidux.com`. |
 | reflector | v9.1.37 | [platform/cert-manager.tf](../../platform/cert-manager.tf) | Copies `default/lan-wildcard-tls` into other namespaces, using annotations the Certificate's `secretTemplate` ([wildcard-certificate.yaml](../../platform/charts/certificates/templates/wildcard-certificate.yaml)) puts on the source. It creates the `argocd` copy itself (auto-reflection) whenever the source appears or changes. App namespaces ask for their copies in their manifests; `reflection-allowed` permits that. A namespace without a filled copy gets Traefik's self-signed default certificate. |
 | sealed-secrets | chart 2.17.0 | Argo CD app [apps/sealed-secrets](../../apps/sealed-secrets/) | Controller `sealed-secrets` in `kube-system`, not the chart's usual `sealed-secrets-controller`, so `kubeseal` needs `--controller-name sealed-secrets`. Chart repo is `https://bitnami.github.io/sealed-secrets`. Key renewal is off; the keys are backed up ([Sealing keys](#sealing-keys)). |
@@ -131,9 +137,29 @@ k3s installs Traefik itself. Its chart values are overridden by the
 
 ## Apps
 
-Defined in [apps/vars.tf](../../apps/vars.tf). Each becomes an Argo CD
-Application that tracks `HEAD` of this repo with auto-sync, prune and
-self-heal. This table is only where each app runs. What each one holds and
+Each app is an Argo CD Application in `apps/<name>.yaml` that syncs
+`apps/<name>/` from `HEAD` of this repo, with auto-sync, prune, self-heal and
+`CreateNamespace=true`
+([ADR 0012](../decisions/0012-argocd-app-of-apps.md)).
+
+* **Root Application:** `root`, installed by
+  [platform/apps.tf](../../platform/apps.tf). It syncs the top-level
+  `apps/*.yaml` files (`apps_include`), never the app directories, with
+  auto-sync, prune and self-heal.
+* **Add an app:** its manifests or chart in `apps/<name>/`, and an
+  Application in `apps/<name>.yaml` copied from another one.
+* **Remove an app:** delete `apps/<name>.yaml`. Its finalizer makes Argo CD
+  delete the app's workloads too. `proxmox` disks stay (`Retain`): see
+  [Removed volumes](#removed-volumes).
+* **Turn auto-sync off for one app:**
+  `kubectl -n argocd patch application <app> --type json -p '[{"op":"remove","path":"/spec/syncPolicy/automated"}]'`.
+  The root ignores each app's `syncPolicy`, so it doesn't undo this. Turn it
+  back on with
+  `kubectl -n argocd patch application <app> --type merge -p '{"spec":{"syncPolicy":{"automated":{"prune":true,"selfHeal":true}}}}'`.
+  For the same reason, a `syncPolicy` change in `apps/<name>.yaml` reaches
+  only Applications created after it; patch existing ones by hand.
+
+This table is only where each app runs. What each one holds and
 how it's backed up is in the [service inventory](../inventory/services.md).
 
 | App | Namespace | Volumes | Notes |
@@ -149,11 +175,14 @@ how it's backed up is in the [service inventory](../inventory/services.md).
 
 `apps/whoami` has manifests but no Application.
 
-Argo CD also has one Application that isn't defined here. It deploys two
-private apps from a private repository, which holds its own Application,
-repository credential and README, so `argocd app list` shows one more app than
-`vars.tf`. Their storage is in the tables below, without names. Their SMB
-share follows [SMB shares](#smb-shares).
+Argo CD also has the Application `private`, which isn't in `apps/`. It
+deploys two private apps from `k8s/` in a private repository, which has its
+own README. [platform/apps.tf](../../platform/apps.tf) installs it next to the
+root, with the repository credential, when `private_apps_repo` and
+`private_apps_ssh_key` are set. They go in `platform/local.auto.tfvars`, so
+this repository never names the private one. The root doesn't prune it,
+since the root didn't create it. Their storage is in the tables below,
+without names. Their SMB share follows [SMB shares](#smb-shares).
 
 ## Storage
 
@@ -244,7 +273,6 @@ are manual. Epic #19 removes them; each one links its issue.
      when it's created and puts `.venv/bin` on `PATH`.
    * `provisioning/.vault_password`, for the k3s join token
      ([Join token](#join-token)). The devcontainer points Ansible at it.
-   * `terraform login` for Terraform Cloud org `cdriehuys-lan`, for `apps/`
    * `.env` for OpenTofu: copy [`.env.example`](../../.env.example) and fill
      in the B2 state key ("Homelab OpenTofu state B2 key") and the state
      passphrase ("Homelab OpenTofu state passphrase") from the password
@@ -253,15 +281,13 @@ are manual. Epic #19 removes them; each one links its issue.
    * `argocd`, `kubectl`, `helm`, `just`, `jq`, `tofu` (the devcontainer has them)
    * Variables: `proxmox_api_token` in `metal/local.auto.tfvars`
      ([metal/README.md](../../metal/README.md#proxmox-authentication)).
-     `email` and `cloudflare_api_token` go in `platform/local.auto.tfvars`,
-     and `argocd_server` and `argocd_token` in `apps/local.auto.tfvars`. All
-     three files are gitignored. State backends hold no variables. Without
-     the files, OpenTofu and Terraform prompt for each value. On 2026-12-08 the platform and apps
-     files weren't on the workstation:
-     * `cloudflare_api_token`: the live copy is in the cluster, in secret
-       `cloudflare-api-token-secret` in `cert-manager`.
-     * `argocd_token`: make a new one in step 9.
-     * `argocd_server`: `argocd.proxy2.lan.qidux.com:443`.
+     `email`, `cloudflare_api_token`, `private_apps_repo` and
+     `private_apps_ssh_key` ([Apps](#apps)) go in `platform/local.auto.tfvars`.
+     The deploy key is a read-only deploy key on the private repository.
+     Both files are gitignored. State backends hold no variables. Without
+     the files, OpenTofu prompts for each value. On 2026-12-08 the platform
+     file wasn't on the workstation. The live `cloudflare_api_token` is in
+     the cluster, in secret `cloudflare-api-token-secret` in `cert-manager`.
    * `.env` comes first: the kubeconfig fetch and `just ssh` read
      `metal/` outputs from B2.
 3. `just create-vm-template`, if no template tagged `debian_12;template`
@@ -270,34 +296,33 @@ are manual. Epic #19 removes them; each one links its issue.
    `metal-configure` (Ansible installs k3s), then `metal-fetch-kubeconfig`.
 5. **Kubeconfig handoff:** step 4 writes `platform/.kubeconfig` and points
    it at the server IP. `platform/` reads that file directly.
-   Everything else uses your default kubeconfig, so for `kubectl` and step 8
-   run `export KUBECONFIG=$PWD/platform/.kubeconfig`. Check the fetch really
-   ran (see [Quirks](#quirks)).
-6. **`just platform`** (one pass; #26 confirms it for production). Then
-   wait for `kubectl get certificate -n default lan-wildcard` to show
-   `Ready`.
-7. **DNS:** make `*.proxy2.lan.qidux.com` and `proxy2.lan.qidux.com` resolve
+   Everything else uses your default kubeconfig, so for `kubectl` and the
+   steps below run `export KUBECONFIG=$PWD/platform/.kubeconfig`. Check the
+   fetch really ran (see [Quirks](#quirks)).
+6. **Sealing keys:** restore them now, before step 8 starts the controller,
+   so it uses the old keys and existing SealedSecrets decrypt. See
+   [Sealing keys](#sealing-keys).
+7. **App data:** give each app its kept disk now, before step 8 lets Argo CD
+   create the PVCs, with
+   [Kubernetes: attach a kept volume](../runbooks/k8s-attach-kept-volume.md).
+   Each PV then waits for its PVC. A PVC that Argo CD creates first gets a
+   new empty disk. When the host's disks are lost too, restore them from the
+   nightly backup first
+   ([restore a volume](../runbooks/k8s-restore-volume-from-backup.md)).
+8. **`just platform`** (one pass; #26 confirms it for production). Its last
+   step installs the root Application and the private apps' Application, and
+   Argo CD then syncs every app. Wait for `kubectl get certificate -n default lan-wildcard` to
+   show `Ready`, and for `kubectl -n argocd get applications` to show every
+   app `Synced` and `Healthy`.
+9. **DNS:** make `*.proxy2.lan.qidux.com` and `proxy2.lan.qidux.com` resolve
    to all four node IPs (192.168.1.5–.8). servicelb answers on each.
    The records are `unbound_static_routes` in
    [provisioning/group_vars/dns/dns.yml](../../provisioning/group_vars/dns/dns.yml),
    which the [unbound role](../../provisioning/roles/unbound/tasks/main.yml)
    writes into unbound on the Pis. Same IPs on a rebuild means no change;
    new IPs mean editing that file and re-running [dns.yml](../../provisioning/dns.yml).
-8. **`just reset-initial-argocd-password`:** asks for a new admin password,
-   then deletes the initial secret. Needs DNS from step 7.
-9. **Argo CD token:** log in with `argocd login argocd.proxy2.lan.qidux.com --grpc-web`,
-   run `argocd account generate-token --account provisioner`, and put the
-   result in `argocd_token` (#22).
-10. **Sealing keys:** before `just apps`, restore them so the new controller
-    uses the old keys and existing SealedSecrets decrypt. See
-    [Sealing keys](#sealing-keys).
-11. **App data:** before `just apps`, give each app its kept disk with
-    [Kubernetes: attach a kept volume](../runbooks/k8s-attach-kept-volume.md).
-    Each PV then waits for its PVC. A PVC that Argo CD creates first gets a
-    new empty disk. When the host's disks are lost too, restore them from the
-    nightly backup first
-    ([restore a volume](../runbooks/k8s-restore-volume-from-backup.md)).
-12. `just apps`. Argo CD then syncs every app.
+10. **`just reset-initial-argocd-password`:** asks for a new admin password,
+    then deletes the initial secret. Needs DNS from step 9.
 
 ## Sealing keys
 
@@ -329,7 +354,7 @@ should print it back. Then delete the local file.
 
 ### Restore
 
-On a new cluster, before `just apps` installs the controller:
+On a new cluster, before `just platform` lets Argo CD install the controller:
 
 ```shell
 kubectl apply -f sealed-secrets-keys.json

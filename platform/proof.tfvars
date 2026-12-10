@@ -10,3 +10,11 @@ cert_issuer = "letsencrypt-production"
 
 # The Z-Wave stick stays with production.
 zwave_node = ""
+
+# Only homepage: no volumes or SealedSecrets, and nothing that acts on the
+# outside world next to production. TF_VAR_apps_revision=<branch> tests
+# Applications that aren't merged yet.
+apps_include = "{homepage.yaml}"
+
+# No private apps, even when local.auto.tfvars sets them.
+private_apps_repo = ""

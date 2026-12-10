@@ -148,14 +148,6 @@ reset-initial-argocd-password: metal-fetch-kubeconfig
     # If the above completed successfully, we can delete the secret.
     kubectl -n argocd delete secret argocd-initial-admin-secret
 
-# Configure the applications running on the platform
-[group('apps')]
-apps:
-    #!/usr/bin/env bash
-    pushd ./apps
-    terraform init
-    terraform apply
-
 # Check Home Assistant's configuration.yaml with the deployed HA version
 [group('apps')]
 ha-check-config:

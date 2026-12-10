@@ -43,7 +43,7 @@ RUN curl -OL "https://github.com/bitnami-labs/sealed-secrets/releases/download/v
     && install -m 755 kubeseal /usr/local/bin/kubeseal \
     && rm -f "kubeseal-${KUBESEAL_VERSION}-linux-amd64.tar.gz"
 
-# OpenTofu, next to Terraform until all stacks have moved (#45).
+# OpenTofu, for metal/ and platform/ (ADR 0010).
 ARG TOFU_VERSION=1.13.11
 ARG TOFU_CHECKSUM=a1a6709a90d0e83a8ad8108df9a1aeec7e9d33127670e5a4ccbe244125a79e44
 RUN curl -sSL -o /tmp/tofu.tar.gz "https://github.com/opentofu/opentofu/releases/download/v${TOFU_VERSION}/tofu_${TOFU_VERSION}_linux_amd64.tar.gz" \
