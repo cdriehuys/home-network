@@ -17,8 +17,9 @@ this page is the one table to check before moving or dropping anything.
   * **Proxmox nightly:** the data is on a guest disk, so it's in the nightly
     backup of the whole guest to the NAS, which then goes to B2 with the rest
     of `/mnt/Primary` ([Proxmox backups](../systems/proxmox.md#backups)).
-    Restoring one app's data means restoring a whole VM. That has never been
-    tested (#17).
+    One app's data comes back by restoring its VM's archive to a spare ID and
+    renaming one disk
+    ([runbook](../runbooks/k8s-restore-volume-from-backup.md)).
   * **No:** nothing copies it.
 
 ## Network
@@ -56,15 +57,14 @@ Static addresses for the k3s VMs and the Proxmox host are listed in the
 | Tailscale | Pi | `ns1`, `ns2` | None | Rebuilt from code | |
 | Magic Mirror kiosk and `mm-controller` | Pi | `bedmirror` | None. Config from Ansible ([magic-mirror.yml](../../provisioning/magic-mirror.yml)). | Rebuilt from code | Home Assistant calls `mm-controller` directly on port 8080 |
 | Plex | Proxmox VM 101 | `Plex` | Config on its guest disk. Media from the NAS (not checked). | Config: Proxmox nightly. Media: No. | Made by hand. Adopt with Ansible (#1). |
-| Proxmox guest backups | NAS | `freenas` | NFS `/mnt/Primary/backups/proxmox` | B2 | Restores untested (#17) |
+| Proxmox guest backups | NAS | `freenas` | NFS `/mnt/Primary/backups/proxmox` | B2 | [Restore a volume](../runbooks/k8s-restore-volume-from-backup.md) |
 
 ## Gaps
 
 * **Some app volumes have only the Proxmox nightly backup.** sonarr, radarr,
   prowlarr and sabnzbd also write their own scheduled backups to NFS. zwave-js
   and the private apps' config have only the nightly backup of whichever VM
-  their disk is attached to, and restoring one volume from it is untested
-  (#17).
+  their disk is attached to.
 * **The sealed-secrets key can only come back with the `k8s-server` VM.** A
   rebuilt cluster can't decrypt old SealedSecrets without it (#23).
 * **B2 is a mirror, not a history.** The task runs in `SYNC` mode, so a file

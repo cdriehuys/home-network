@@ -146,7 +146,10 @@ Run it with `just create-vm-template`, then `just metal`.
   all finished OK.
 * **Off-site:** the NAS copies `/mnt/Primary/backups/proxmox` to Backblaze B2
   with its other backups ([TrueNAS](./truenas.md#pool-primary)).
-* **Restores:** never tested. #17 tests one.
+* **Restores:** one app volume was restored on 2026-12-10
+  ([runbook](../runbooks/k8s-restore-volume-from-backup.md)). Restoring a
+  k8s node's archive (11 GB, about 37 GB of disks) to a spare VM ID took 2
+  minutes.
 
 ## Quirks
 

@@ -182,7 +182,10 @@ from another StorageClass onto `proxmox`, follow
   and moves it when the pod moves. The `9999` keeps Proxmox from deleting it
   with a VM.
 * Disks have `backup=1`, so they're in the nightly backup of whichever VM has
-  them at 02:14. To restore one, don't restore the VM: see the ADR.
+  them at 02:14. To restore one, don't restore the VM: follow
+  [Kubernetes: restore a volume from backup](../runbooks/k8s-restore-volume-from-backup.md).
+* Another cluster on the host can use a kept disk through a hand-written PV:
+  [Kubernetes: attach a kept volume](../runbooks/k8s-attach-kept-volume.md).
 * `reclaimPolicy: Retain`: removing an app (or its PVC) leaves the PV
   `Released` and the disk on the host, detached. A detached disk isn't in any
   backup. See [Removed volumes](#removed-volumes).
@@ -288,9 +291,13 @@ are manual. Epic #19 removes them; each one links its issue.
 10. **Sealing keys:** before `just apps`, restore them so the new controller
     uses the old keys and existing SealedSecrets decrypt. See
     [Sealing keys](#sealing-keys).
-11. `just apps`. Argo CD then syncs every app.
-12. **App data:** the apps' PVCs start empty. Restore each volume from the
-    nightly backup (#17), or set the apps up again.
+11. **App data:** before `just apps`, give each app its kept disk with
+    [Kubernetes: attach a kept volume](../runbooks/k8s-attach-kept-volume.md).
+    Each PV then waits for its PVC. A PVC that Argo CD creates first gets a
+    new empty disk. When the host's disks are lost too, restore them from the
+    nightly backup first
+    ([restore a volume](../runbooks/k8s-restore-volume-from-backup.md)).
+12. `just apps`. Argo CD then syncs every app.
 
 ## Sealing keys
 

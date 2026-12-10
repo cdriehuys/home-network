@@ -20,6 +20,8 @@ Find what you're seeing or what you need to do, then follow the link.
 | Restore an earlier OpenTofu state version | A stack's state is wrong or lost | [OpenTofu: restore a state version](./tofu-restore-state-version.md) |
 | Bring up or tear down a throwaway cluster | Testing `metal/` or `platform/` changes next to production | [Kubernetes: throwaway instance](./k8s-throwaway-instance.md) |
 | Prune unused Kubernetes volumes | After removing an app with a volume, or `local-lvm` filling up | [Kubernetes: prune unused volumes](./k8s-prune-unused-volumes.md) |
+| Restore a volume from the nightly backup | An app's data on a `proxmox` volume is lost or broken | [Kubernetes: restore a volume from backup](./k8s-restore-volume-from-backup.md) |
+| Attach a kept volume on a new cluster | Rebuilding or replacing the cluster; moving an app to it | [Kubernetes: attach a kept volume](./k8s-attach-kept-volume.md) |
 
 ## Writing a runbook
 

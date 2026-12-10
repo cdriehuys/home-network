@@ -193,6 +193,11 @@ k8s-prune-volumes *args:
 k8s-move-volume namespace deployment old new size *app:
     KUBECONFIG={{ kubeconfig }} bash scripts/move-pvc.sh {{ namespace }} {{ deployment }} {{ old }} {{ new }} {{ size }} {{ app }}
 
+# Bind a kept Proxmox CSI disk (vm-9999-pvc-*) to a PVC with a static PV
+[group('k8s')]
+k8s-attach-volume namespace pvc disk:
+    KUBECONFIG={{ kubeconfig }} bash scripts/attach-pvc-disk.sh {{ namespace }} {{ pvc }} {{ disk }}
+
 # Collect Proxmox host facts into a report file (read-only)
 [group('metal')]
 pve-report out='pve-report.txt':
