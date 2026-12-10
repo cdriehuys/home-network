@@ -26,3 +26,4 @@ When a new decision replaces all or part of an old one:
 | 0008 | [Runbooks also cover routine tasks](./0008-runbooks-for-tasks.md) | 2026-12-09 |
 | 0009 | [Make the cluster rebuildable before choosing how to replace it](./0009-rebuildable-before-blue-green.md) | 2026-12-09 |
 | 0010 | [OpenTofu, with state in Backblaze B2](./0010-opentofu-state-in-b2.md) | 2026-12-10 |
+| 0011 | [Replace the cluster instead of migrating its Terraform Cloud state; how it's upgraded](./0011-replace-dont-migrate-cluster.md) | 2026-12-10 |

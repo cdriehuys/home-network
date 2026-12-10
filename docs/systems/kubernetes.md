@@ -25,9 +25,11 @@ READMEs next to the code; this page links to them.
 | Platform | [`platform/`](../../platform/) | Cilium, Argo CD, cert-manager, reflector, Proxmox CSI, SMB CSI driver, NFS volumes | B2 `platform/terraform.tfstate` |
 | Apps | [`apps/`](../../apps/) | One Argo CD Application per app | Terraform Cloud `homelab-apps` |
 
-Production's `metal` and `platform` state is still in Terraform Cloud, and
-their default workspaces in B2 are empty until #49 moves it. So `just metal`
-and `just platform` refuse to run without `TF_WORKSPACE`.
+The current production cluster's `metal` and `platform` state is in
+Terraform Cloud, and nothing runs against it. Their default workspaces in B2
+are empty: the replacement cluster is built into them instead of the state
+being moved ([ADR 0011](../decisions/0011-replace-dont-migrate-cluster.md)).
+So `just metal` and `just platform` refuse to run without `TF_WORKSPACE`.
 
 ## Instances
 

@@ -43,7 +43,7 @@ The code assumes all of these. Changing one means changing the linked code.
 | `kubernetes-csi@pve` user, `CSI` role and token `csi`, with `-<instance>` added for other cluster instances. OpenTofu makes them; nothing to do by hand. | [metal/csi.tf](../../metal/csi.tf), read by [platform/storage.tf](../../platform/storage.tf) |
 | A user and password Packer can log in with | [metal/packer/README.md](../../metal/packer/README.md#configuration) |
 | The build VM can reach the workstation on TCP 8100 (Packer's HTTP server serves the preseed) | Packer source, [packer README](../../metal/packer/README.md#packer-http-server-connection) |
-| B2 bucket `cdriehuys-homelab-tofu-state`, with its key and the state passphrase in `.env` ([Backblaze B2](./backblaze-b2.md#opentofu-state-bucket)). `metal/` state holds the VM provisioning key. Production's state is in Terraform Cloud org `cdriehuys-lan` (workspace tagged `homelab`) until #49 moves it. | [metal/main.tf](../../metal/main.tf) (`backend "s3"`) |
+| B2 bucket `cdriehuys-homelab-tofu-state`, with its key and the state passphrase in `.env` ([Backblaze B2](./backblaze-b2.md#opentofu-state-bucket)). `metal/` state holds the VM provisioning key. The current production cluster's state is in Terraform Cloud org `cdriehuys-lan` (workspace tagged `homelab`), and stays there until that cluster is replaced ([ADR 0011](../decisions/0011-replace-dont-migrate-cluster.md)). | [metal/main.tf](../../metal/main.tf) (`backend "s3"`) |
 | At least one template tagged `debian_12;template` before `tofu apply` | vm.tf (fails with an index error otherwise, #24) |
 
 ## Bootstrap from bare metal
