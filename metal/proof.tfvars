@@ -8,7 +8,7 @@ vm_name_prefix = "proof"
 first_ip    = 9
 agent_count = 1
 
-server_memory = 4096
+server_memory = 2048
 agent_memory  = 4096
 
 # The Z-Wave stick stays with production.

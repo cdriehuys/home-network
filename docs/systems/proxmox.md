@@ -113,10 +113,10 @@ them; delete them by hand when they aren't wanted.
 |---|---|---|---|
 | Host | 8 threads | 32 GB | 338 GB thin pool |
 | Allocated now (2026-12-08) | 12 | 20 GB | 182 GB, 37% of the pool used |
-| One more k3s cluster (#19) | +8 | +16 GB | +130 GB |
+| One more k3s cluster (#19) | +8 | +14 GB | +130 GB |
 
 **RAM is the limit.** On 2026-12-08 the host had 11 GB available and 2.3 GB
-of swap in use. With the green cluster added, 36 GB is allocated on a 32 GB host (Plex
+of swap in use. With the green cluster added, 34 GB is allocated on a 32 GB host (Plex
 included). Both clusters can run side by side only briefly, until the cutover
 deletes the old one (#27).
 If more room is needed later, the board has 4 DDR4 slots. vCPU overcommit is

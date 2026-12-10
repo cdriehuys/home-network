@@ -81,9 +81,14 @@ per instance:
 | `k8s-agent-2` | 192.168.1.7 | 2 | 4 GB | 30 GB | k3s agent |
 | `k8s-agent-3` | 192.168.1.8 | 2 | 4 GB | 30 GB | k3s agent |
 
-Sizes are in [metal/main.tf](../../metal/main.tf). Proxmox IDs are in the
+Sizes are in [metal/vars.tf](../../metal/vars.tf). Proxmox IDs are in the
 [guests table](./proxmox.md#guests). All four are on the one Proxmox host, so
 there is no HA: one control-plane node, one disk.
+
+The code builds the server with 2 GB and a taint, so it runs only the control
+plane ([ADR 0013](../decisions/0013-k3s-server-sqlite-control-plane-only.md)).
+The live `k8s-server` was built before that and differs until the cutover
+(#27).
 
 * **k3s:** `v1.32.1+k3s1`, pinned in
   [group_vars/all/k3s.yml](../../metal/group_vars/all/k3s.yml). Installed by
@@ -94,6 +99,8 @@ there is no HA: one control-plane node, one disk.
   can be the CNI. Until `just platform` installs Cilium, nodes stay `NotReady`.
   `--disable=local-storage` turns off k3s's `local-path` StorageClass, so
   `proxmox` is the only default ([Storage](#storage)).
+  `--node-taint=CriticalAddonsOnly=true:NoExecute` keeps app pods on the
+  agents. The live server doesn't have it yet.
 * **OS:** Debian 12 from the Packer template ([how VMs are built](./proxmox.md#how-vms-are-built)).
   Ansible also installs `nfs-common` and node_exporter ([site.yml](../../metal/site.yml)).
 * **Live (2026-12-08):** all four nodes `Ready` on `v1.32.1+k3s1`, kernel

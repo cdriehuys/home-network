@@ -49,8 +49,8 @@ variable "server_cpu" {
 
 variable "server_memory" {
     type = number
-    description = "Server RAM in MB. k3s ran out of memory at 2048 (#39)."
-    default = 4096
+    description = "Server RAM in MB. Control plane only (ADR 0013)."
+    default = 2048
 }
 
 variable "server_disk" {

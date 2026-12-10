@@ -28,3 +28,4 @@ When a new decision replaces all or part of an old one:
 | 0010 | [OpenTofu, with state in Backblaze B2](./0010-opentofu-state-in-b2.md) | 2026-12-10 |
 | 0011 | [Replace the cluster instead of migrating its Terraform Cloud state; how it's upgraded](./0011-replace-dont-migrate-cluster.md) (partly superseded by 0012) | 2026-12-10 |
 | 0012 | [Argo CD installs the apps from a root Application, not Terraform](./0012-argocd-app-of-apps.md) | 2026-12-10 |
+| 0013 | [The k3s server keeps SQLite and runs only the control plane](./0013-k3s-server-sqlite-control-plane-only.md) | 2026-12-10 |
