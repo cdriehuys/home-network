@@ -3,7 +3,9 @@ FROM mcr.microsoft.com/devcontainers/python:3.11-bookworm
 ENV ANSIBLE_HOST_KEY_CHECKING=False \
     ANSIBLE_VAULT_PASSWORD_FILE=/workspaces/home-network/provisioning/.vault_password \
     PIP_NO_CACHE_DIR=off \
-    KUBECONFIG=/workspaces/home-network/platform/.kubeconfig
+    KUBECONFIG=/workspaces/home-network/platform/.kubeconfig \
+    # `uv sync` installs Ansible here, from pyproject.toml.
+    PATH=/workspaces/home-network/.venv/bin:$PATH
 
 RUN \
     # Hashicorp signing key
@@ -50,8 +52,8 @@ RUN curl -sSL -o /tmp/tofu.tar.gz "https://github.com/opentofu/opentofu/releases
     && install /tmp/tofu /usr/local/bin/tofu \
     && rm /tmp/tofu.tar.gz /tmp/tofu
 
-# uv runs Python scripts that declare their own dependencies (PEP 723), such as
-# scripts/b2-state-bucket.py.
+# uv installs the Python tools in pyproject.toml into .venv, and runs scripts
+# that declare their own dependencies (PEP 723), such as scripts/b2-state-bucket.py.
 COPY --from=ghcr.io/astral-sh/uv:0.13.14 /uv /uvx /usr/local/bin/
 
 # Completions system-wide

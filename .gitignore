@@ -27,3 +27,4 @@ k8s-report*.txt
 
 # Python artifacts
 __pycache__
+.venv

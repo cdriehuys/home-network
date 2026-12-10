@@ -234,7 +234,9 @@ are manual. Epic #19 removes them; each one links its issue.
 1. **Proxmox ready:** steps 1–8 of the
    [Proxmox bootstrap](./proxmox.md#bootstrap-from-bare-metal).
 2. **Workstation:**
-   * `ansible-galaxy install -r requirements.yml`
+   * `uv sync` for Ansible ([`pyproject.toml`](../../pyproject.toml)), then
+     `ansible-galaxy install -r requirements.yml`. The devcontainer runs both
+     when it's created and puts `.venv/bin` on `PATH`.
    * `provisioning/.vault_password`, for the k3s join token
      ([Join token](#join-token)). The devcontainer points Ansible at it.
    * `terraform login` for Terraform Cloud org `cdriehuys-lan`, for `apps/`

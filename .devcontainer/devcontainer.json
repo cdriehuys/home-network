@@ -13,7 +13,7 @@
 	],
 
 	// Use 'postCreateCommand' to run commands after the container is created.
-	"postCreateCommand": "pip3 install --user -r requirements.txt && ansible-galaxy install -r requirements.yml",
+	"postCreateCommand": "uv sync && ansible-galaxy install -r requirements.yml",
 
 	// Configure tool-specific properties.
 	"customizations": {
