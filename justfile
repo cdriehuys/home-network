@@ -182,6 +182,11 @@ pve-report out='pve-report.txt':
     ssh root@pve.lan.qidux.com 'sh -s' < scripts/proxmox-host-report.sh > {{ out }}
     @echo "Wrote {{ out }}. It has serials and MACs: don't commit it."
 
+# Check the B2 bucket and key for OpenTofu state; --apply, --replace-key or --test-key
+[group('state')]
+b2-state-bucket *args:
+    uv run scripts/b2-state-bucket.py {{ args }}
+
 # Collect TrueNAS disk diagnostics into a report file (read-only)
 [group('nas')]
 nas-report out='nas-report.txt':

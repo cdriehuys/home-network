@@ -41,6 +41,10 @@ RUN curl -OL "https://github.com/bitnami-labs/sealed-secrets/releases/download/v
     && install -m 755 kubeseal /usr/local/bin/kubeseal \
     && rm -f "kubeseal-${KUBESEAL_VERSION}-linux-amd64.tar.gz"
 
+# uv runs Python scripts that declare their own dependencies (PEP 723), such as
+# scripts/b2-state-bucket.py.
+COPY --from=ghcr.io/astral-sh/uv:0.13.14 /uv /uvx /usr/local/bin/
+
 # Completions system-wide
 RUN kubectl completion zsh > "/usr/share/zsh/vendor-completions/_kubectl" \
     && argocd completion zsh > "/usr/share/zsh/vendor-completions/_argocd" \

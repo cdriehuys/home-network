@@ -22,3 +22,5 @@ pve-report*.txt
 # Ad-hoc Kubernetes cluster reports
 k8s-report*.txt
 
+# Python artifacts
+__pycache__

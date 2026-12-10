@@ -7,7 +7,7 @@ Start here. Each section has its own index.
 | [Runbooks](./runbooks/README.md) | An alert fired or something is broken and you need steps to fix it, or you need steps for a routine task. |
 | [Decisions](./decisions/README.md) | You want to know why something is set up the way it is. |
 | [Inventory](./inventory/README.md) | You want to know what hardware and services exist, where they are, and their history. Start with [services](./inventory/services.md) for the network, the hosts, what runs where and what's backed up. |
-| [Systems](./systems/) | You need facts about a system: hardware, layout, quirks, past incidents. Currently: [TrueNAS](./systems/truenas.md), [Proxmox](./systems/proxmox.md), [Kubernetes](./systems/kubernetes.md), [Home Assistant and Z-Wave](./systems/home-assistant.md). |
+| [Systems](./systems/) | You need facts about a system: hardware, layout, quirks, past incidents. Currently: [TrueNAS](./systems/truenas.md), [Proxmox](./systems/proxmox.md), [Kubernetes](./systems/kubernetes.md), [Home Assistant and Z-Wave](./systems/home-assistant.md), [Backblaze B2](./systems/backblaze-b2.md). |
 | [History](./history/README.md) | You want the story of how the setup got here: the Nomad era and the Kubernetes era. |
 
 ## Roadmap
@@ -27,12 +27,13 @@ These explain how to run the code in their directory.
 
 ## Scripts
 
-Run these through `just` (`just --list`). All are read-only on the host they target, except `k8s-prune-volumes --delete`.
+Run these through `just` (`just --list`). All are read-only on the host they target, except `k8s-prune-volumes --delete` and `b2-state-bucket --apply` or `--replace-key`.
 
 * `just nas-report`: one-shot TrueNAS disk diagnostics ([script](../scripts/truenas-disk-report.sh)).
 * `just pve-report`: one-shot Proxmox host facts for the [systems page](./systems/proxmox.md) ([script](../scripts/proxmox-host-report.sh)).
 * `just k8s-report`: one-shot k3s cluster facts for the [systems page](./systems/kubernetes.md) ([script](../scripts/k8s-cluster-report.sh)). Reads `platform/.kubeconfig`.
 * `just k8s-prune-volumes [--delete]`: list Proxmox CSI volumes nothing uses, and optionally delete them ([script](../scripts/prune-pvc-disks.sh), [runbook](./runbooks/k8s-prune-unused-volumes.md)).
+* `just b2-state-bucket [--apply | --replace-key | --test-key]`: check the B2 bucket and key for OpenTofu state against the expected settings, or create or fix them, asking first ([script](../scripts/b2-state-bucket.py), [runbook](./runbooks/b2-create-state-bucket.md)).
 * `just nas-snapshot`: regenerate the [disk inventory](./inventory/truenas-disks.md) and check it against [drives.csv](./inventory/drives.csv).
 
 ## Adding docs
