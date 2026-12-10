@@ -1,0 +1,24 @@
+{{- $domain := required "ingressDomain is required" .Values.ingressDomain }}
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: lan-wildcard
+  # The release lives in cert-manager; the certificate stays in default.
+  namespace: default
+spec:
+  secretName: lan-wildcard-tls
+  # reflector copies the secret into other namespaces. It creates the argocd
+  # copy itself whenever this secret appears or changes, so nothing depends on
+  # the certificate being issued first. App namespaces ask for their copies in
+  # their manifests, which reflection-allowed permits.
+  secretTemplate:
+    annotations:
+      reflector.v1.k8s.emberstack.com/reflection-allowed: "true"
+      reflector.v1.k8s.emberstack.com/reflection-auto-enabled: "true"
+      reflector.v1.k8s.emberstack.com/reflection-auto-namespaces: argocd
+  dnsNames:
+    - {{ $domain | quote }}
+    - {{ printf "*.%s" $domain | quote }}
+  issuerRef:
+    name: {{ .Values.certIssuer }}
+    kind: ClusterIssuer

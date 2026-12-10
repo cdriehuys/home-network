@@ -37,6 +37,9 @@ resource "helm_release" "cert_manager" {
 }
 
 resource "kubernetes_secret" "cloudflare_api_token" {
+  # The cert-manager release creates the namespace.
+  depends_on = [helm_release.cert_manager]
+
   metadata {
     name      = local.cloudflare_token_secret_name
     namespace = local.cert_manager_namespace
@@ -49,104 +52,44 @@ resource "kubernetes_secret" "cloudflare_api_token" {
   }
 }
 
-resource "kubernetes_manifest" "issuer_acme_staging" {
+# The ClusterIssuers and the wildcard Certificate. A Helm chart, not
+# kubernetes_manifest: Helm renders it at apply time, after cert-manager has
+# installed its CRDs, so plan works against an empty cluster.
+resource "helm_release" "certificates" {
   depends_on = [helm_release.cert_manager]
 
-  manifest = {
-    apiVersion = "cert-manager.io/v1"
-    kind       = "ClusterIssuer"
-    metadata = {
-      name = "letsencrypt-staging"
-    }
+  name      = "certificates"
+  chart     = "./charts/certificates"
+  namespace = local.cert_manager_namespace
 
-    spec = {
-      acme = {
-        email  = var.email
-        server = "https://acme-staging-v02.api.letsencrypt.org/directory"
-        privateKeySecretRef = {
-          name = "issuer-letsencrypt-staging-account-key"
-        }
+  values = [yamlencode({
+    email         = var.email
+    ingressDomain = var.ingress_domain
+    certIssuer    = var.cert_issuer
+  })]
+}
 
-        solvers = [
-          {
-            dns01 = {
-              cloudflare = {
-                apiTokenSecretRef = {
-                  name = local.cloudflare_token_secret_name
-                  key  = "api-token"
-                }
-              }
-            }
-          }
-        ]
-      }
-    }
+# Production's state still has these from before the chart. Drop them from
+# state without deleting the objects; the chart's release adopts them. See
+# #49 for the labels the objects need first.
+removed {
+  from = kubernetes_manifest.issuer_acme_staging
+  lifecycle {
+    destroy = false
   }
 }
 
-resource "kubernetes_manifest" "issuer_acme_production" {
-  depends_on = [helm_release.cert_manager]
-
-  manifest = {
-    apiVersion = "cert-manager.io/v1"
-    kind       = "ClusterIssuer"
-    metadata = {
-      name = "letsencrypt-production"
-    }
-
-    spec = {
-      acme = {
-        email  = var.email
-        server = "https://acme-v02.api.letsencrypt.org/directory"
-        privateKeySecretRef = {
-          name = "issuer-letsencrypt-production-account-key"
-        }
-
-        solvers = [
-          {
-            dns01 = {
-              cloudflare = {
-                apiTokenSecretRef = {
-                  name = local.cloudflare_token_secret_name
-                  key  = "api-token"
-                }
-              }
-            }
-          }
-        ]
-      }
-    }
+removed {
+  from = kubernetes_manifest.issuer_acme_production
+  lifecycle {
+    destroy = false
   }
 }
 
-resource "kubernetes_manifest" "wildcard_cert" {
-  manifest = {
-    apiVersion = "cert-manager.io/v1"
-    kind       = "Certificate"
-    metadata = {
-      name      = "lan-wildcard"
-      namespace = "default"
-    }
-
-    spec = {
-      secretName = "lan-wildcard-tls"
-      # reflector copies the secret into other namespaces. It creates the
-      # argocd copy itself whenever this secret appears or changes, so nothing
-      # depends on the certificate being issued first. App namespaces ask for
-      # their copies in their manifests, which reflection-allowed permits.
-      secretTemplate = {
-        annotations = {
-          "reflector.v1.k8s.emberstack.com/reflection-allowed"         = "true"
-          "reflector.v1.k8s.emberstack.com/reflection-auto-enabled"    = "true"
-          "reflector.v1.k8s.emberstack.com/reflection-auto-namespaces" = "argocd"
-        }
-      }
-      dnsNames = [var.ingress_domain, "*.${var.ingress_domain}"]
-      issuerRef = {
-        name = var.cert_issuer
-        kind = "ClusterIssuer"
-      }
-    }
+removed {
+  from = kubernetes_manifest.wildcard_cert
+  lifecycle {
+    destroy = false
   }
 }
 

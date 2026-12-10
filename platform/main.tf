@@ -188,8 +188,8 @@ resource "kubernetes_ingress_v1" "argocd_ingress" {
 
     tls {
       hosts = [local.argocd_hostname]
-      # reflector copies it here from default, see wildcard_cert in
-      # cert-manager.tf.
+      # reflector copies it here from default, see
+      # charts/certificates/templates/wildcard-certificate.yaml.
       secret_name = "lan-wildcard-tls"
     }
   }

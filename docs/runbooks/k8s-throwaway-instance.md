@@ -26,16 +26,11 @@ names, IPs, state and kubeconfigs stay apart.
    it. If it fails because the workspace doesn't exist, create it with
    `env -u TF_WORKSPACE just tofu metal workspace new proof` and run again.
    This writes the instance's kubeconfig to `platform/.kubeconfig.proof`. If
-   the apply fails with "can't shrink disks", run `just metal` again (see
+   Ansible fails with `UNREACHABLE`, or the apply fails with "Cannot shrink",
+   run `just metal` again, up to twice (see
    [Quirks](../systems/kubernetes.md#quirks)).
-2. `just platform`, in passes, as in
-   [Bootstrap from zero](../systems/kubernetes.md#bootstrap-from-zero) step 6:
-   comment out the three `kubernetes_manifest` resources in
-   `platform/cert-manager.tf`, apply, then uncomment them and apply again.
-   The first pass can also fail because the Cloudflare secret's
-   `cert-manager` namespace doesn't exist yet (#21). The second pass creates
-   it.
-   Create the platform workspace the same way as in step 1, if needed.
+2. `just platform`, in one pass. Create the platform workspace the same way
+   as in step 1, if needed.
 3. Point `kubectl` at the instance: `export KUBECONFIG=$PWD/platform/.kubeconfig.proof`.
 4. DNS: add an entry to `unbound_static_routes` in
    [provisioning/group_vars/dns/dns.yml](../../provisioning/group_vars/dns/dns.yml)
@@ -55,6 +50,8 @@ names, IPs, state and kubeconfigs stay apart.
 
 * `kubectl get nodes`: every node `Ready`.
 * `kubectl -n cilium get pods`: all `Running`.
+* `helm -n cert-manager status certificates`: `deployed`.
+* `kubectl get clusterissuer`: both `Ready`.
 * `kubectl get certificate -n default lan-wildcard`: `Ready`.
 * `curl -sS -o /dev/null -w '%{http_code}\n' https://argocd.proof.lan.qidux.com`
   answers `200`, **without** `-k`. If it fails with a self-signed certificate,

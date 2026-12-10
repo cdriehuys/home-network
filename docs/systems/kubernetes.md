@@ -97,8 +97,8 @@ there is no HA: one control-plane node, one disk.
 |-----------|---------|--------------|-------|
 | Cilium | chart 1.17.0 | [platform/main.tf](../../platform/main.tf) | CNI. Namespace `cilium`, 1 operator replica, Prometheus metrics on. |
 | Argo CD | chart `argo-cd` 7.6.9 | [platform/main.tf](../../platform/main.tf) | Namespace `argocd`. Server runs `--insecure`; TLS ends at the ingress. Local account `provisioner` (API key + login, `role:admin`) is what `apps/` uses. |
-| cert-manager | v1.17.2 | [platform/cert-manager.tf](../../platform/cert-manager.tf) | ClusterIssuers `letsencrypt-production` and `letsencrypt-staging`, Cloudflare DNS-01. Issues `lan-wildcard-tls` in `default` for `proxy2.lan.qidux.com` and `*.proxy2.lan.qidux.com`. |
-| reflector | v9.1.37 | [platform/cert-manager.tf](../../platform/cert-manager.tf) | Copies `default/lan-wildcard-tls` into other namespaces, using annotations the Certificate's `secretTemplate` puts on the source. It creates the `argocd` copy itself (auto-reflection) whenever the source appears or changes. App namespaces ask for their copies in their manifests; `reflection-allowed` permits that. A namespace without a filled copy gets Traefik's self-signed default certificate. |
+| cert-manager | v1.17.2 | [platform/cert-manager.tf](../../platform/cert-manager.tf) | ClusterIssuers `letsencrypt-production` and `letsencrypt-staging`, Cloudflare DNS-01. They and the wildcard Certificate come from the local chart [platform/charts/certificates](../../platform/charts/certificates/) (release `certificates` in `cert-manager`). Issues `lan-wildcard-tls` in `default` for `proxy2.lan.qidux.com` and `*.proxy2.lan.qidux.com`. |
+| reflector | v9.1.37 | [platform/cert-manager.tf](../../platform/cert-manager.tf) | Copies `default/lan-wildcard-tls` into other namespaces, using annotations the Certificate's `secretTemplate` ([wildcard-certificate.yaml](../../platform/charts/certificates/templates/wildcard-certificate.yaml)) puts on the source. It creates the `argocd` copy itself (auto-reflection) whenever the source appears or changes. App namespaces ask for their copies in their manifests; `reflection-allowed` permits that. A namespace without a filled copy gets Traefik's self-signed default certificate. |
 | sealed-secrets | chart 2.17.0 | Argo CD app [apps/sealed-secrets](../../apps/sealed-secrets/) | Controller `sealed-secrets` in `kube-system`, not the chart's usual `sealed-secrets-controller`, so `kubeseal` needs `--controller-name sealed-secrets`. Chart repo is `https://bitnami.github.io/sealed-secrets`. Key renewal is off; the keys are backed up ([Sealing keys](#sealing-keys)). |
 | Traefik | 2.11.18 (chart 27.0.201+up27.0.2) | k3s built-in, values in [metal/manifests/traefik-config.yaml](../../metal/manifests/traefik-config.yaml) | The only IngressClass. servicelb exposes ports 80 and 443 on all four node IPs (.5–.8). Port 80 redirects every request to HTTPS (301 for GET, 308 for other methods). See [Traefik settings](#traefik-settings). |
 | csi-driver-smb | chart 1.20.4 | [platform/storage.tf](../../platform/storage.tf) | Namespace `kube-system`: one controller, plus a node pod on every node. Static PVs only, no StorageClass. See [SMB shares](#smb-shares). |
@@ -268,16 +268,9 @@ are manual. Epic #19 removes them; each one links its issue.
    Everything else uses your default kubeconfig, so for `kubectl` and step 8
    run `export KUBECONFIG=$PWD/platform/.kubeconfig`. Check the fetch really
    ran (see [Quirks](#quirks)).
-6. **`just platform`, in two passes (unverified, #26 confirms it):**
-   1. Comment out the three `kubernetes_manifest` resources in
-      [cert-manager.tf](../../platform/cert-manager.tf) (both ClusterIssuers
-      and `wildcard_cert`). OpenTofu can't plan them until cert-manager's
-      CRDs exist (#20).
-   2. `just platform`. If it fails because the `cert-manager` or `argocd`
-      namespace doesn't exist yet, run it again (#21).
-   3. Uncomment them and `just platform` again.
-   4. Wait for `kubectl get certificate -n default lan-wildcard` to show
-      `Ready`.
+6. **`just platform`** (one pass; #26 confirms it for production). Then
+   wait for `kubectl get certificate -n default lan-wildcard` to show
+   `Ready`.
 7. **DNS:** make `*.proxy2.lan.qidux.com` and `proxy2.lan.qidux.com` resolve
    to all four node IPs (192.168.1.5–.8). servicelb answers on each.
    The records are `unbound_static_routes` in
@@ -398,12 +391,21 @@ restart the server with the new token before step 2, it won't start.
 * **`metal-fetch-kubeconfig` skips the fetch if the instance's kubeconfig
   works.** It checks `kubectl auth can-i get pods` with that file. To fetch
   again anyway, delete the file first.
-* **A second `tofu apply` in `metal/` can try to shrink the disks.** On the
-  first `proof` build (2026-12-10), the run right after creating the VMs
-  failed with "can't shrink disks". The next run planned no changes. Cause
-  unknown; run it again.
-* **Hidden ordering in platform/.** `wildcard_cert` has no `depends_on` on
-  cert-manager (#20, #21).
+* **A second `tofu apply` in `metal/` fails with "Cannot shrink" on new
+  VMs.** A clone keeps disk settings from the Packer template that the
+  module doesn't set (`iothread` on, `replicate` off, `vga.memory = 0`), and
+  bpg/proxmox 0.66.2 doesn't apply the module's defaults on clone. The next
+  plan changes them. The update writes the settings, then sends a resize
+  that fails, although the disks are bigger than the template's. Run
+  `just metal` again: it then plans no changes (#52).
+* **Ansible can't reach VMs that were just created.** OpenTofu finishes
+  when the guest agent reports an IP, which can be before SSH accepts the
+  `provisioning` key. `metal-configure` then fails with `UNREACHABLE` on
+  its first task. Run `just metal` again (#52).
+* **A template change in a local chart needs a version bump.** The helm
+  provider plans no change when only a template in
+  [platform/charts/](../../platform/charts/) changes. Bump `version` in its
+  `Chart.yaml` with every template change. Value changes are noticed.
 * **A copy made before its source stays empty.** reflector fills a copy
   that asks for `default/lan-wildcard-tls` (the `reflects` annotation) when
   the copy changes or reflector starts, not when the source appears later.

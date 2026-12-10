@@ -1,0 +1,7 @@
+apiVersion: v2
+name: certificates
+description: cert-manager ClusterIssuers and the wildcard Certificate, installed by platform/cert-manager.tf.
+type: application
+# Bump on every template change: the helm provider doesn't notice template
+# changes in a local chart, only value and version changes.
+version: 0.1.0

@@ -1,0 +1,25 @@
+{{- $issuers := dict
+  "letsencrypt-staging" "https://acme-staging-v02.api.letsencrypt.org/directory"
+  "letsencrypt-production" "https://acme-v02.api.letsencrypt.org/directory"
+}}
+{{- range $name, $server := $issuers }}
+---
+apiVersion: cert-manager.io/v1
+kind: ClusterIssuer
+metadata:
+  name: {{ $name }}
+spec:
+  acme:
+    email: {{ required "email is required" $.Values.email | quote }}
+    server: {{ $server }}
+    privateKeySecretRef:
+      name: issuer-{{ $name }}-account-key
+    solvers:
+      - dns01:
+          cloudflare:
+            # Created by kubernetes_secret.cloudflare_api_token in
+            # platform/cert-manager.tf.
+            apiTokenSecretRef:
+              name: cloudflare-api-token-secret
+              key: api-token
+{{- end }}

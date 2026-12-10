@@ -1,0 +1,11 @@
+# Set by helm_release.certificates in platform/cert-manager.tf.
+
+# Let's Encrypt account email.
+email: ""
+
+# The certificate covers <ingressDomain> and *.<ingressDomain>.
+ingressDomain: ""
+
+# ClusterIssuer for the wildcard certificate: letsencrypt-production or
+# letsencrypt-staging.
+certIssuer: letsencrypt-production
