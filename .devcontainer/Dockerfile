@@ -41,6 +41,15 @@ RUN curl -OL "https://github.com/bitnami-labs/sealed-secrets/releases/download/v
     && install -m 755 kubeseal /usr/local/bin/kubeseal \
     && rm -f "kubeseal-${KUBESEAL_VERSION}-linux-amd64.tar.gz"
 
+# OpenTofu, next to Terraform until all stacks have moved (#45).
+ARG TOFU_VERSION=1.13.11
+ARG TOFU_CHECKSUM=a1a6709a90d0e83a8ad8108df9a1aeec7e9d33127670e5a4ccbe244125a79e44
+RUN curl -sSL -o /tmp/tofu.tar.gz "https://github.com/opentofu/opentofu/releases/download/v${TOFU_VERSION}/tofu_${TOFU_VERSION}_linux_amd64.tar.gz" \
+    && echo "${TOFU_CHECKSUM} /tmp/tofu.tar.gz" | sha256sum -c - \
+    && tar -C /tmp -xzf /tmp/tofu.tar.gz tofu \
+    && install /tmp/tofu /usr/local/bin/tofu \
+    && rm /tmp/tofu.tar.gz /tmp/tofu
+
 # uv runs Python scripts that declare their own dependencies (PEP 723), such as
 # scripts/b2-state-bucket.py.
 COPY --from=ghcr.io/astral-sh/uv:0.13.14 /uv /uvx /usr/local/bin/
@@ -52,7 +61,8 @@ RUN kubectl completion zsh > "/usr/share/zsh/vendor-completions/_kubectl" \
 
 # Competions just for the user
 USER vscode
-RUN packer -autocomplete-install
+RUN packer -autocomplete-install \
+    && tofu -install-autocomplete
 
 # Install `just` locally. This will be available from apt in Debian 13.
 RUN pipx install rust-just \

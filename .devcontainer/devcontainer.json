@@ -20,7 +20,7 @@
 		"vscode": {
 			"extensions": [
 				"hashicorp.hcl",
-				"patbenatar.advanced-new-file",
+				"opentofu.vscode-opentofu",
 				"redhat.ansible",
 				"skellock.just"
 			]

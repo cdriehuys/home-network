@@ -196,7 +196,12 @@ are manual. Epic #19 removes them; each one links its issue.
    * `provisioning/.vault_password`, for the k3s join token
      ([Join token](#join-token)). The devcontainer points Ansible at it.
    * `terraform login` for Terraform Cloud org `cdriehuys-lan`
-   * `argocd`, `kubectl`, `helm`, `just`, `jq` (the devcontainer has them)
+   * `.env` for OpenTofu: copy [`.env.example`](../../.env.example) and fill
+     in the B2 state key ("Homelab OpenTofu state B2 key") and the state
+     passphrase ("Homelab OpenTofu state passphrase") from the password
+     manager. `just` loads it; it's gitignored. See
+     [Backblaze B2](./backblaze-b2.md#opentofu-state-bucket).
+   * `argocd`, `kubectl`, `helm`, `just`, `jq`, `tofu` (the devcontainer has them)
    * Variables: `proxmox_api_token` in `metal/local.auto.tfvars`
      ([metal/README.md](../../metal/README.md#proxmox-authentication)).
      `email` and `cloudflare_api_token` go in `platform/local.auto.tfvars`,

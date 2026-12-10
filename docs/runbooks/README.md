@@ -17,6 +17,7 @@ Find what you're seeing or what you need to do, then follow the link.
 |------|------|---------|
 | Move a volume to the `proxmox` StorageClass | An app's PVC is on `local-path` or another class | [Kubernetes: move a volume to proxmox](./k8s-move-volume-to-proxmox.md) |
 | Create or check the OpenTofu state bucket and key | Setting up OpenTofu state, a leaked key, or `just b2-state-bucket` reports errors | [B2: create the state bucket and key](./b2-create-state-bucket.md) |
+| Restore an earlier OpenTofu state version | A stack's state is wrong or lost | [OpenTofu: restore a state version](./tofu-restore-state-version.md) |
 | Prune unused Kubernetes volumes | After removing an app with a volume, or `local-lvm` filling up | [Kubernetes: prune unused volumes](./k8s-prune-unused-volumes.md) |
 
 ## Writing a runbook

@@ -1,3 +1,6 @@
+# .env holds the B2 key and the OpenTofu state passphrase (see .env.example).
+set dotenv-load
+
 # Show available recipes
 default:
     @just --list
@@ -186,6 +189,16 @@ pve-report out='pve-report.txt':
 [group('state')]
 b2-state-bucket *args:
     uv run scripts/b2-state-bucket.py {{ args }}
+
+# Run the B2 CLI with the state key from .env, e.g. to list old state versions
+[group('state')]
+b2 *args:
+    B2_APPLICATION_KEY_ID="${AWS_ACCESS_KEY_ID}" B2_APPLICATION_KEY="${AWS_SECRET_ACCESS_KEY}" uvx b2@5.0.4 {{ args }}
+
+# Run tofu in a stack directory, with the B2 key and passphrase from .env
+[group('state')]
+tofu dir *args:
+    tofu -chdir={{ dir }} {{ args }}
 
 # Collect TrueNAS disk diagnostics into a report file (read-only)
 [group('nas')]

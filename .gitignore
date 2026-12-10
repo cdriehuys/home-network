@@ -7,6 +7,9 @@ local.auto.pkrvars.hcl
 local.auto.tfvars
 tfplan
 
+# B2 key and state passphrase for OpenTofu, loaded by just
+.env
+
 # Secrets for provisioning
 .vault_password
 

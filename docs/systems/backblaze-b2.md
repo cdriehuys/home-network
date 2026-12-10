@@ -24,6 +24,17 @@ is the source of truth; this table lists them so they can be found.
 | Old versions | Kept 90 days after they're replaced or hidden (lifecycle rule `daysFromHidingToDeleting: 90`) |
 | Encryption at rest | SSE-B2 (AES256), the bucket default. State is also encrypted by OpenTofu on the client. |
 | Setup | [Runbook](../runbooks/b2-create-state-bucket.md) |
+| Object names | `<stack>/terraform.tfstate` for the default workspace, `env:/<workspace>/<stack>/terraform.tfstate` for others |
+| Restore an old version | [Runbook](../runbooks/tofu-restore-state-version.md) |
+
+[`tofu-hello/`](../../tofu-hello/main.tf) is the smallest stack that uses
+the bucket. Its `backend "s3"` and `encryption` blocks hold the settings B2
+needs, and the other stacks copy them. State and plans are encrypted with a
+`pbkdf2` passphrase (`aes_gcm`, `enforced = true`), from the password manager
+entry **"Homelab OpenTofu state passphrase"**. On a workstation, the key and
+the passphrase go in `.env` ([`.env.example`](../../.env.example)), which
+`just` loads. `just tofu <dir> …` runs `tofu` with them, and `just b2 …` runs
+the B2 CLI with the state key.
 
 ## Keys
 
