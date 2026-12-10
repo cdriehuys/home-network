@@ -62,9 +62,8 @@ ENCRYPTION = EncryptionSetting(
 
 KEY_NAME = "opentofu-state"
 # No deleteFiles. Through the S3 API, a DeleteObject without a version ID only
-# hides the file, which writeFiles allows, so the lock file and
-# `tofu workspace delete` work. Without deleteFiles, a leaked key can't erase
-# the old versions of the state.
+# hides the file, which writeFiles allows, so `tofu workspace delete` works.
+# Without deleteFiles, a leaked key can't erase the old versions of the state.
 KEY_CAPABILITIES = frozenset({"listBuckets", "listFiles", "readFiles", "writeFiles"})
 
 
@@ -353,39 +352,69 @@ def test_key() -> int:
             response_checksum_validation="when_required",
         ),
     )
+    # botocore sends Expect: 100-continue on uploads. When B2 answers that with
+    # an error, its status line has no reason phrase ("HTTP/1.1 403 "), which
+    # botocore drops, and the request fails with BadStatusLine and hides the
+    # error. OpenTofu's Go SDK sends Expect only for bodies over 2 MB.
+    def drop_expect(request, **kwargs):
+        if "Expect" in request.headers:
+            del request.headers["Expect"]
+
+    s3.meta.events.register("before-sign.s3.PutObject", drop_expect)
     ok = True
 
-    buckets = [b["Name"] for b in s3.list_buckets()["Buckets"]]
-    if buckets == [BUCKET_NAME]:
-        print(f"OK: the key sees only {BUCKET_NAME}.")
+    # The bucket limit comes from the B2 login. S3 ListBuckets can't check it:
+    # B2 refuses it for a key limited to one bucket unless the key also has
+    # listAllBucketNames, and OpenTofu doesn't need it.
+    allowed_bucket = api.account_info.get_allowed().get("bucketName")
+    if allowed_bucket == BUCKET_NAME:
+        print(f"OK: the key is limited to {BUCKET_NAME}.")
     else:
         ok = False
-        print(f"ERROR: the key sees {buckets}, expected only {BUCKET_NAME}.")
+        print(f"ERROR: the key is limited to {allowed_bucket}, expected {BUCKET_NAME}.")
+
+    # OpenTofu lists objects to find workspaces.
+    try:
+        s3.list_objects_v2(Bucket=BUCKET_NAME, MaxKeys=1)
+        print("OK: list objects.")
+    except ClientError as e:
+        ok = False
+        print(f"ERROR: list objects failed: {e.response['Error']['Code']}.")
 
     key = f"_key-test/{uuid.uuid4()}"
-    s3.put_object(Bucket=BUCKET_NAME, Key=key, Body=b"first", IfNoneMatch="*")
-    body = s3.get_object(Bucket=BUCKET_NAME, Key=key)["Body"].read()
+    try:
+        s3.put_object(Bucket=BUCKET_NAME, Key=key, Body=b"first")
+        body = s3.get_object(Bucket=BUCKET_NAME, Key=key)["Body"].read()
+    except ClientError as e:
+        print(f"ERROR: write and read back failed: {e.response['Error']['Code']}.")
+        return 1
     if body == b"first":
         print("OK: write and read back.")
     else:
         ok = False
         print(f"ERROR: read back {body!r}, expected b'first'.")
 
+    # The lock file is written with If-None-Match: *, which must fail when the
+    # file already exists.
     try:
         s3.put_object(Bucket=BUCKET_NAME, Key=key, Body=b"second", IfNoneMatch="*")
         print(
-            "RESULT: conditional writes are NOT supported: a second write with "
-            "If-None-Match: * succeeded. Don't use use_lockfile."
+            "RESULT: conditional writes are NOT supported: a write with "
+            "If-None-Match: * over an existing file succeeded. Don't use use_lockfile."
         )
     except ClientError as e:
         code = e.response["Error"]["Code"]
+        status = e.response["ResponseMetadata"]["HTTPStatusCode"]
         if code == "PreconditionFailed":
             print(
-                "RESULT: conditional writes are supported: a second write with "
-                "If-None-Match: * failed with 412. use_lockfile works."
+                "RESULT: conditional writes are supported: a write with "
+                "If-None-Match: * over an existing file failed with 412. use_lockfile works."
             )
         else:
-            print(f"RESULT: conditional writes are NOT supported: the second write failed with {code}.")
+            print(
+                f"RESULT: conditional writes are NOT supported: a write with "
+                f"If-None-Match: * failed with {status} {code}."
+            )
 
     try:
         s3.delete_object(Bucket=BUCKET_NAME, Key=key)

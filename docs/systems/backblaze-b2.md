@@ -19,7 +19,8 @@ is the source of truth; this table lists them so they can be found.
 |---------|-------|
 | Name | `cdriehuys-homelab-tofu-state` |
 | Type | `allPrivate` |
-| S3 endpoint | TODO: printed by `just b2-state-bucket` |
+| S3 endpoint | `https://s3.us-west-002.backblazeb2.com` (region `us-west-002`) |
+| Locking | None: B2 doesn't support conditional writes, so OpenTofu's `use_lockfile` can't work ([ADR 0010](../decisions/0010-opentofu-state-in-b2.md)) |
 | Old versions | Kept 90 days after they're replaced or hidden (lifecycle rule `daysFromHidingToDeleting: 90`) |
 | Encryption at rest | SSE-B2 (AES256), the bucket default. State is also encrypted by OpenTofu on the client. |
 | Setup | [Runbook](../runbooks/b2-create-state-bucket.md) |
@@ -33,5 +34,20 @@ is the source of truth; this table lists them so they can be found.
 The state key has no `deleteFiles`, so it can't remove old versions of the
 state ([ADR 0010](../decisions/0010-opentofu-state-in-b2.md)).
 
-TODO: list the keys with no bucket limit that `just b2-state-bucket` warns
-about, such as the one TrueNAS uses. They can read the state bucket too.
+Every other application key is limited to another bucket, so only the master
+key and the state key can reach the state bucket. `just b2-state-bucket`
+warns about any key with no bucket limit.
+
+## S3 API behavior
+
+Found with `just b2-state-bucket --test-key`:
+
+* Writes with `If-None-Match: *` (conditional writes) fail with
+  `501 NotImplemented`.
+* `DeleteObject` without a version ID hides the file and keeps its versions.
+  It needs only `writeFiles`.
+* A key limited to one bucket can't call `ListBuckets` without
+  `listAllBucketNames`. OpenTofu doesn't need it.
+* Error responses have no reason phrase in the status line
+  (`HTTP/1.1 403 `). botocore can't parse that after sending
+  `Expect: 100-continue`, so the test script doesn't send that header.

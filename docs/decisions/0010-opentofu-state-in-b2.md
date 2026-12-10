@@ -24,9 +24,10 @@ state on the NAS would make the NAS something every rebuild depends on.
   only hides it, which `writeFiles` allows. So a leaked key can't erase the
   old versions.
 * **Runs:** locally, from the devcontainer.
-* **Locking:** TODO: the result of `just b2-state-bucket --test-key`. If B2
-  rejects a second `If-None-Match: *` write, use `use_lockfile = true`.
-  Otherwise run without locking; there is one operator.
+* **Locking:** none. OpenTofu's `use_lockfile` writes the lock file with
+  `If-None-Match: *`, and B2's S3 API answers that with `501 NotImplemented`
+  (`just b2-state-bucket --test-key`). The `s3` backend's other lock needs
+  DynamoDB. There is one operator, so two runs at the same time are unlikely.
 
 [`scripts/b2-state-bucket.py`](../../scripts/b2-state-bucket.py) holds the
 expected bucket and key settings, and checks the real ones against them.
@@ -40,3 +41,7 @@ expected bucket and key settings, and checks the real ones against them.
   from B2.
 * B2 is now needed for rebuilds, not only for backups.
 * Old state versions are gone 90 days after they're replaced.
+* Nothing stops two runs against the same stack at once. Only one should run
+  at a time; if two overlap, an earlier state version can be restored from
+  B2. If B2 adds conditional writes, `--test-key` reports it, and
+  `use_lockfile = true` can be turned on.

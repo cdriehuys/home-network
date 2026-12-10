@@ -42,7 +42,11 @@ are in [Backblaze B2](../systems/backblaze-b2.md).
    ```
 
    Log in with the **state key** this time. The `RESULT:` line says whether
-   OpenTofu's lock file (`use_lockfile`) works on B2.
+   OpenTofu's lock file (`use_lockfile`) works on B2. Expect `NOT supported`
+   (`501 NotImplemented`): state runs without locking
+   ([ADR 0010](../decisions/0010-opentofu-state-in-b2.md)). If it says
+   `supported`, B2 has added conditional writes, and locking can be turned
+   on.
 
 ## Verify
 
