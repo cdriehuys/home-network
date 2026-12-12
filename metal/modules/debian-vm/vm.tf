@@ -1,8 +1,8 @@
 terraform {
   required_providers {
     proxmox = {
-      source = "bpg/proxmox"
-      version = "~> 0.66.2"
+      source  = "bpg/proxmox"
+      version = "~> 0.125"
     }
   }
 }
@@ -56,9 +56,14 @@ resource "proxmox_virtual_environment_vm" "this" {
     floating = var.memory
   }
 
+  # A clone keeps the Packer template's disk settings, so declare them here
+  # with the template's values. With the provider's defaults instead, the
+  # second apply changes them and its resize fails with "Cannot shrink".
   disk {
     interface = "scsi0"
-    size = var.disk_size
+    size      = var.disk_size
+    iothread  = true
+    replicate = false
   }
 
   initialization {

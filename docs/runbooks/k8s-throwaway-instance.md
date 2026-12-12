@@ -25,10 +25,7 @@ names, IPs, state and kubeconfigs stay apart.
 1. `just metal`. The first `tofu init` in a new workspace may ask to create
    it. If it fails because the workspace doesn't exist, create it with
    `env -u TF_WORKSPACE just tofu metal workspace new proof` and run again.
-   This writes the instance's kubeconfig to `platform/.kubeconfig.proof`. If
-   Ansible fails with `UNREACHABLE`, or the apply fails with "Cannot shrink",
-   run `just metal` again, up to twice (see
-   [Quirks](../systems/kubernetes.md#quirks)).
+   This writes the instance's kubeconfig to `platform/.kubeconfig.proof`.
 2. `just platform`, in one pass. Create the platform workspace the same way
    as in step 1, if needed. Its root Argo CD Application syncs only the apps
    in `apps_include` (`homepage` for `proof`). To test Applications in a

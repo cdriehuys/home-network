@@ -44,7 +44,7 @@ terraform {
   required_providers {
     proxmox = {
       source  = "bpg/proxmox"
-      version = "~> 0.66.2"
+      version = "~> 0.125"
     }
 
     tls = {
@@ -70,7 +70,7 @@ provider "proxmox" {
 # is one change to var.zwave_vm, see docs/systems/home-assistant.md. The
 # mapping name is global on the host, so only the instance with the stick
 # makes it.
-resource "proxmox_virtual_environment_hardware_mapping_usb" "zwave" {
+resource "proxmox_hardware_mapping_usb" "zwave" {
   count = var.zwave_vm == "" ? 0 : 1
 
   name    = "zwave"
@@ -84,17 +84,12 @@ resource "proxmox_virtual_environment_hardware_mapping_usb" "zwave" {
   ]
 }
 
-moved {
-  from = proxmox_virtual_environment_hardware_mapping_usb.zwave
-  to   = proxmox_virtual_environment_hardware_mapping_usb.zwave[0]
-}
-
 locals {
   # "production" for the default workspace, else the workspace name.
   instance = terraform.workspace == "default" ? "production" : terraform.workspace
 
-  server_name = "${var.vm_name_prefix}-server"
-  zwave_mappings = [for m in proxmox_virtual_environment_hardware_mapping_usb.zwave : m.name]
+  server_name    = "${var.vm_name_prefix}-server"
+  zwave_mappings = [for m in proxmox_hardware_mapping_usb.zwave : m.name]
 }
 
 resource "tls_private_key" "provisioning_key" {
@@ -107,9 +102,9 @@ module "k8s_server" {
   name = local.server_name
   tags = ["k8s"]
 
-  cpu_cores = var.server_cpu
-  memory = var.server_memory
-  disk_size = var.server_disk
+  cpu_cores       = var.server_cpu
+  memory          = var.server_memory
+  disk_size       = var.server_disk
   authorized_keys = [resource.tls_private_key.provisioning_key.public_key_openssh]
 
   ipv4_address = cidrhost(var.network_cidr, var.first_ip)
@@ -125,9 +120,9 @@ module "k8s_agents" {
   name = "${var.vm_name_prefix}-agent-${count.index + 1}"
   tags = ["k8s"]
 
-  cpu_cores = var.agent_cpu
-  memory = var.agent_memory
-  disk_size = var.agent_disk
+  cpu_cores       = var.agent_cpu
+  memory          = var.agent_memory
+  disk_size       = var.agent_disk
   authorized_keys = [resource.tls_private_key.provisioning_key.public_key_openssh]
 
   ipv4_address = cidrhost(var.network_cidr, var.first_ip + 1 + count.index)
@@ -137,13 +132,13 @@ module "k8s_agents" {
 
 output "provisioning_key_private" {
   description = "SSH private key used to provision VMs"
-  sensitive = true
-  value = resource.tls_private_key.provisioning_key.private_key_openssh
+  sensitive   = true
+  value       = resource.tls_private_key.provisioning_key.private_key_openssh
 }
 
 output "provisioning_key_public" {
   description = "SSH public key for provisioning VMs"
-  value = resource.tls_private_key.provisioning_key.public_key_openssh
+  value       = resource.tls_private_key.provisioning_key.public_key_openssh
 }
 
 locals {

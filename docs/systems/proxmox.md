@@ -132,9 +132,12 @@ fine at this load.
 2. [Terraform](../../metal/main.tf) clones the newest template through the
    [`debian-vm` module](../../metal/modules/debian-vm/vm.tf). Cloud-init sets
    the static IP and creates the `provisioning` user with a key that Terraform
-   generates.
-3. [Ansible](../../metal/site.yml) installs k3s. The inventory comes from
-   Terraform's `vms` output ([inventory script](../../metal/inventory)).
+   generates. A clone keeps the template's disk settings, so the module
+   declares the same values (`iothread` on, `replicate` off). Change them in
+   both places together.
+3. [Ansible](../../metal/site.yml) waits for SSH, then installs k3s. The
+   inventory comes from Terraform's `vms` output
+   ([inventory script](../../metal/inventory)).
 
 Run it with `just create-vm-template`, then `just metal`.
 

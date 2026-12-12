@@ -432,17 +432,6 @@ restart the server with the new token before step 2, it won't start.
 * **`metal-fetch-kubeconfig` skips the fetch if the instance's kubeconfig
   works.** It checks `kubectl auth can-i get pods` with that file. To fetch
   again anyway, delete the file first.
-* **A second `tofu apply` in `metal/` fails with "Cannot shrink" on new
-  VMs.** A clone keeps disk settings from the Packer template that the
-  module doesn't set (`iothread` on, `replicate` off, `vga.memory = 0`), and
-  bpg/proxmox 0.66.2 doesn't apply the module's defaults on clone. The next
-  plan changes them. The update writes the settings, then sends a resize
-  that fails, although the disks are bigger than the template's. Run
-  `just metal` again: it then plans no changes (#52).
-* **Ansible can't reach VMs that were just created.** OpenTofu finishes
-  when the guest agent reports an IP, which can be before SSH accepts the
-  `provisioning` key. `metal-configure` then fails with `UNREACHABLE` on
-  its first task. Run `just metal` again (#52).
 * **A template change in a local chart needs a version bump.** The helm
   provider plans no change when only a template in
   [platform/charts/](../../platform/charts/) changes. Bump `version` in its

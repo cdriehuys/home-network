@@ -26,18 +26,16 @@ resource "proxmox_virtual_environment_role" "csi" {
 resource "proxmox_virtual_environment_user" "csi" {
   user_id = "kubernetes-csi${local.csi_suffix}@pve"
   comment = "Proxmox CSI plugin (platform/). Managed by Terraform."
-
-  # The user's ACL lives here, not in a separate proxmox_virtual_environment_acl:
-  # the user resource reads every ACL for the user and would remove one it
-  # doesn't declare.
-  acl {
-    path      = "/"
-    propagate = true
-    role_id   = proxmox_virtual_environment_role.csi.role_id
-  }
 }
 
-resource "proxmox_virtual_environment_user_token" "csi" {
+resource "proxmox_acl" "csi_user" {
+  path      = "/"
+  role_id   = proxmox_virtual_environment_role.csi.role_id
+  user_id   = proxmox_virtual_environment_user.csi.user_id
+  propagate = true
+}
+
+resource "proxmox_user_token" "csi" {
   user_id               = proxmox_virtual_environment_user.csi.user_id
   token_name            = "csi${local.csi_suffix}"
   privileges_separation = true
@@ -46,10 +44,10 @@ resource "proxmox_virtual_environment_user_token" "csi" {
 
 # With privilege separation, the token gets only what both the user and the
 # token are granted, so it needs the role too.
-resource "proxmox_virtual_environment_acl" "csi_token" {
+resource "proxmox_acl" "csi_token" {
   path      = "/"
   role_id   = proxmox_virtual_environment_role.csi.role_id
-  token_id  = proxmox_virtual_environment_user_token.csi.id
+  token_id  = proxmox_user_token.csi.id
   propagate = true
 }
 
@@ -57,8 +55,8 @@ output "csi_token" {
   description = "Proxmox API token for the CSI plugin. Read by platform/."
   sensitive   = true
   value = {
-    id = proxmox_virtual_environment_user_token.csi.id
+    id = proxmox_user_token.csi.id
     # The provider may return "<id>=<secret>"; keep only the secret.
-    secret = regex("[^=]*$", proxmox_virtual_environment_user_token.csi.value)
+    secret = regex("[^=]*$", proxmox_user_token.csi.value)
   }
 }

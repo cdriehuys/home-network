@@ -2,17 +2,47 @@
 - name: K8s baseline
   hosts: k8s
   become: true
+  # Facts need SSH, which may not be up yet.
+  gather_facts: false
 
   tasks:
+    # OpenTofu finishes when the guest agent reports an IP, which can be
+    # before SSH accepts the provisioning key.
+    - name: Wait for SSH
+      ansible.builtin.wait_for_connection:
+        timeout: 300
+
+    - name: Gather facts
+      ansible.builtin.setup:
+
     # On first boot cloud-init upgrades packages (package_upgrade in the
     # Packer template's cloud.cfg) and holds the dpkg lock. The apt module's
     # lock_timeout doesn't cover the upgrade below, so wait for cloud-init.
     # rc 2 is "done, with recoverable errors" in newer cloud-init.
+    #
+    # If the upgrade needs it (package_reboot_if_required), cloud-init
+    # reboots partway through and the connection drops. Wait for SSH and
+    # cloud-init again after that.
     - name: Wait for cloud-init to finish
       ansible.builtin.command: cloud-init status --wait
       register: cloud_init_status
       changed_when: false
-      failed_when: cloud_init_status.rc not in [0, 2]
+      failed_when: cloud_init_status.rc is defined and cloud_init_status.rc not in [0, 2]
+      ignore_unreachable: true
+
+    - name: Wait for SSH after cloud-init's reboot
+      ansible.builtin.wait_for_connection:
+        # Give the host time to go down before checking.
+        delay: 15
+        timeout: 300
+      when: cloud_init_status.unreachable | default(false)
+
+    - name: Wait for cloud-init to finish after its reboot
+      ansible.builtin.command: cloud-init status --wait
+      register: cloud_init_status_rebooted
+      changed_when: false
+      failed_when: cloud_init_status_rebooted.rc not in [0, 2]
+      when: cloud_init_status.unreachable | default(false)
 
     - name: Update packages
       ansible.builtin.apt:
