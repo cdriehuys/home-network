@@ -9,7 +9,8 @@ code; this page links to them.
 * **UI/API:** <https://pve.lan.qidux.com:8006>. SSH as `root`.
 * **Diagnostics:** `just pve-report` collects everything on this page in one
   read-only run ([script](../../scripts/proxmox-host-report.sh)). The output
-  has serials and MACs, so don't commit it.
+  has serials and MACs, so don't commit it. `just pve-vm <name>` shows one
+  VM's or template's ID, tags and disks.
 * **Physical:** Sliger case in the office. It is the only Proxmox node: no
   cluster, no HA.
 
@@ -32,8 +33,8 @@ The code assumes all of these. Changing one means changing the linked code.
 
 | Requirement | Assumed by |
 |-------------|------------|
-| Node name `pve`, DNS name `pve.lan.qidux.com`, API on port 8006 | [metal/main.tf](../../metal/main.tf), [vms.tf](../../metal/vms.tf), Packer [variables](../../metal/packer/debian-12-bookworm.variables.pkr.hcl) |
-| A TLS certificate that clients trust. Packer and Terraform verify it. | Packer [source](../../metal/packer/debian-12-bookworm.source.pkr.hcl) (`insecure_skip_tls_verify = false`) |
+| Node name `pve`, DNS name `pve.lan.qidux.com`, API on port 8006 | [metal/main.tf](../../metal/main.tf), [vms.tf](../../metal/vms.tf), Packer [variables](../../metal/packer/debian.variables.pkr.hcl) |
+| A TLS certificate that clients trust. Packer and Terraform verify it. | Packer [source](../../metal/packer/debian.source.pkr.hcl) (`insecure_skip_tls_verify = false`) |
 | Storage IDs `local` (ISOs, CT templates) and `local-lvm` (guest disks). The installer creates both on an ext4/LVM install. A ZFS install names it `local-zfs` instead. | Packer source |
 | Bridge `vmbr0` on 192.168.1.0/24, gateway 192.168.1.1 | vms.tf, Packer source |
 | 192.168.1.5–.8 free and outside the DHCP range (k3s VMs). .63 for the host. Other [cluster instances](./kubernetes.md#instances) need their own range (`proof`: .9–.10). | [metal/main.tf](../../metal/main.tf) (`first_ip`), `metal/<instance>.tfvars` |
@@ -96,7 +97,8 @@ The `pve` volume group has 16 GB unallocated. Swap is an 8 GB LV.
 
 | ID | Name | Kind | vCPU | RAM | Disk | Made by | Notes |
 |----|------|------|------|-----|------|---------|-------|
-| 100, 112 | `debian-12.7.0-…-2025-10-28T…` | VM template | 2 | 2 GB | 10 GB | Packer | 112 is the one `vm_template` names for production and `proof`. 100 is stale. |
+| 107 | `debian-13.8.0-amd64-netinst-2026-12-12T18-27-23` | VM template | 2 | 2 GB | 10 GB | Packer | The one `vm_template` names for production and `proof`. |
+| 100, 104–106, 112 | `debian-12.7.0-…`, `debian-13.8.0-…` | VM template | 2 | 2 GB | 10 GB | Packer | No instance names them; 112 is what the live k3s VMs were cloned from. Deleting unused templates is #56. |
 | 101 | Plex | VM | 4 | 4 GB | 32 GB | Hand (2023, Debian 11 ISO) | GTX 980 Ti passthrough. Ansible adoption is #1. |
 | 113 | k8s-agent-1 | VM | 2 | 4 GB | 30 GB | Terraform | .6. Z-Wave stick passthrough (`zwave_vm` in [metal/vars.tf](../../metal/vars.tf)). |
 | 114 | k8s-server | VM | 2 | 4 GB | 40 GB | Terraform | .5. Needs 4 GB ([why](./kubernetes.md#quirks)). |
@@ -124,11 +126,11 @@ fine at this load.
 
 ## How VMs are built
 
-1. [Packer](../../metal/packer/README.md) boots the Debian 12 netinst ISO on
+1. [Packer](../../metal/packer/README.md) boots the Debian 13 netinst ISO on
    the host, serves [preseed.cfg](../../metal/packer/http/preseed.cfg) from the
    workstation, runs the [Ansible baseline](../../metal/packer/ansible/debian_config.yml),
-   copies the cloud-init config, and saves a template tagged
-   `debian_12;template`.
+   adds its cloud-init settings to `/etc/cloud/cloud.cfg.d/`, and saves a
+   template tagged `debian_13;template`.
 2. OpenTofu ([metal/vms.tf](../../metal/vms.tf)) clones the template named
    by `vm_template` (default in [metal/vars.tf](../../metal/vars.tf),
    per instance in `metal/<instance>.tfvars`). Existing VMs ignore a change

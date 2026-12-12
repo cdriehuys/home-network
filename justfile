@@ -57,7 +57,7 @@ metal-configure: && metal-fetch-kubeconfig
     tofu output -raw provisioning_key_private > "${key_file}"
 
     # Other instances skip the node-exporter play on pve and the DNS Pis.
-    ansible-playbook \
+    uv run ansible-playbook \
         --private-key "${key_file}" \
         --inventory ./inventory \
         {{ if workspace == "" { "" } else { "--limit k8s" } }} \
@@ -78,7 +78,7 @@ metal-os-update: _not-production
     pushd ./metal
     tofu output -raw provisioning_key_private > "${key_file}"
 
-    ansible-playbook \
+    uv run ansible-playbook \
         --private-key "${key_file}" \
         --inventory ./inventory \
         os-update.yml
@@ -105,7 +105,7 @@ metal-fetch-kubeconfig:
     pushd ./metal
     tofu output -raw provisioning_key_private > "${key_file}"
 
-    ansible-playbook \
+    uv run ansible-playbook \
         --private-key "${key_file}" \
         --inventory ./inventory \
         --extra-vars "kubeconfig_dest=../{{ kubeconfig }}" \
@@ -137,6 +137,21 @@ ssh vm:
 
     echo "Connecting to {{ vm }} through ${ip}"
     ssh -i "${key_file}" -o StrictHostKeyChecking=no "provisioning@${ip}"
+
+# Show a Proxmox VM's or template's ID, tags and disks, by name (read-only)
+[group('metal')]
+pve-vm name:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    ssh root@pve.lan.qidux.com bash -s -- "{{ name }}" <<'EOF'
+    id="$(qm list | awk -v n="$1" '$2 == n {print $1}')"
+    if [[ -z "${id}" ]]; then
+        echo "No VM or template named $1" >&2
+        exit 1
+    fi
+    echo "id: ${id}"
+    qm config "${id}" | grep -E '^(template|tags|(scsi|virtio|sata)[0-9]+):'
+    EOF
 
 # Output the public key used for provisioning
 [group('metal')]
@@ -232,14 +247,20 @@ b2-state-bucket *args:
     uv run scripts/b2-state-bucket.py {{ args }}
 
 # Run the B2 CLI with the state key from .env, e.g. to list old state versions
+# Arguments pass through as given, quotes included.
 [group('state')]
+[positional-arguments]
 b2 *args:
-    B2_APPLICATION_KEY_ID="${AWS_ACCESS_KEY_ID}" B2_APPLICATION_KEY="${AWS_SECRET_ACCESS_KEY}" uvx b2@5.0.4 {{ args }}
+    B2_APPLICATION_KEY_ID="${AWS_ACCESS_KEY_ID}" B2_APPLICATION_KEY="${AWS_SECRET_ACCESS_KEY}" uvx b2@5.0.4 "$@"
 
 # Run tofu in a stack directory, with the B2 key and passphrase from .env
+# Arguments pass through as given, so -replace='res["name"]' works.
 [group('state')]
+[positional-arguments]
 tofu dir *args:
-    tofu -chdir={{ dir }} {{ args }}
+    #!/usr/bin/env bash
+    shift
+    tofu -chdir="{{ dir }}" "$@"
 
 # Until #49 moves production's state to B2, its state there is empty: an
 # apply would plan a second production cluster on the same names and IPs.

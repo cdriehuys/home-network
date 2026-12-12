@@ -1,14 +1,27 @@
 # Packer
 
-Packer is used to produce VM templates for Proxmox.
+Packer builds the Debian VM template that every k3s VM is cloned from. It
+started from [jacaudi's Debian 11 templates][jacaudi-packer-template].
 
-This configuration is heavily inspired by
-[jacaudi's work][jacaudi-packer-template] on Debian 11 templates. The major
-differences from that project are:
-* The `preseed.cfg` file for Debian is based on
-  [the Bookworm example][debian-preseed-example]
-* `cloud.cfg` has been updated based on breaking changes and new deprecations in
-  newer `cloud-init` versions
+* **Release:** set by `iso_url` and `iso_checksum` in
+  [debian.variables.pkr.hcl](./debian.variables.pkr.hcl). The URL is a point
+  release's own directory under `cdimage/release/`. The build also tries the
+  same file under `cdimage/archive/`, where Debian moves it after the next
+  point release. The Debian major version in the tag (`debian_13;template`)
+  and the description comes from the ISO's file name, so a new release only
+  changes those two values.
+* **Installer:** [http/preseed.cfg](./http/preseed.cfg), based on
+  [the trixie example][debian-preseed-example]. `/boot` and `/`, no swap.
+* **Baseline:** [ansible/debian_config.yml](./ansible/debian_config.yml)
+  installs cloud-init, unattended-upgrades and a few tools. The preseed
+  installs `qemu-guest-agent` and `resolvconf`. Clones get their DNS
+  servers from Proxmox's cloud-init settings, and ifupdown applies them to
+  `/etc/resolv.conf` only through `resolvconf`.
+* **cloud-init:** [http/90-homelab.cfg](./http/90-homelab.cfg) goes in
+  `/etc/cloud/cloud.cfg.d/`, on top of the distro's own `cloud.cfg`. It
+  turns off root login, upgrades packages on first boot, and sets SSH to
+  keys only. [http/99-pve.cfg](./http/99-pve.cfg) reads Proxmox's
+  cloud-init drive.
 
 ## Configuration
 
@@ -37,5 +50,5 @@ access. This is useful for providing preseed files from the repository. Ensuring
 that this server is accessible from Proxmox is crucial to successfully building
 the template.
 
-[debian-preseed-example]: https://www.debian.org/releases/bookworm/example-preseed.txt
+[debian-preseed-example]: https://www.debian.org/releases/trixie/example-preseed.txt
 [jacaudi-packer-template]: https://github.com/jacaudi/packer-template-debian-11

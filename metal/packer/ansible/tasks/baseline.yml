@@ -7,17 +7,15 @@
 - name: Install Core Dependencies, Clean APT, & Remove Old Programs
   ansible.builtin.apt:
     name:
-      - apt-transport-https
       - ca-certificates
       - cloud-init
       - curl
-      - gnupg-agent
+      - gnupg
       - htop
       - linux-headers-amd64
       - linux-image-amd64
       - ncdu
       - sudo
-      - software-properties-common
       - tmux
       - unattended-upgrades
       - wget
@@ -25,3 +23,17 @@
     install_recommends: true
     autoremove: true
     autoclean: true
+
+# The installer configures lo and the build VM's NIC here. cloud-init writes
+# each clone's network, lo included with Proxmox's DNS servers, to
+# interfaces.d/50-cloud-init. With lo defined twice, ifupdown never hands
+# those DNS servers to resolvconf. Takes effect on the clone's first boot;
+# the build's own network stays up.
+- name: Leave the network to cloud-init
+  ansible.builtin.copy:
+    dest: /etc/network/interfaces
+    content: |
+      source /etc/network/interfaces.d/*
+    owner: root
+    group: root
+    mode: "0644"

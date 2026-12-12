@@ -1,5 +1,5 @@
 build {
-  sources = ["source.proxmox-iso.debian-12"]
+  sources = ["source.proxmox-iso.debian"]
 
   # Using ansible playbooks to configure debian
   provisioner "ansible" {
@@ -10,10 +10,11 @@ build {
     extra_arguments  = ["--extra-vars", "ansible_password=packer"]
   }
 
-  # Copy default cloud-init config
+  # Settings on top of the distro's cloud-init config, which keeps its own
+  # module list
   provisioner "file" {
-    destination = "/etc/cloud/cloud.cfg"
-    source      = "${path.root}/http/cloud.cfg"
+    destination = "/etc/cloud/cloud.cfg.d/90-homelab.cfg"
+    source      = "${path.root}/http/90-homelab.cfg"
   }
 
   # Copy Proxmox cloud-init config

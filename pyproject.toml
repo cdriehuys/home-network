@@ -4,7 +4,7 @@ version = "0"
 description = "Python tools for the home network: Ansible and its dependencies."
 requires-python = ">=3.11"
 dependencies = [
-    "ansible==7.1.0",
+    "ansible==11.13.0",
     "requests==2.31.0",
 ]
 

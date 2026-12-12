@@ -2,8 +2,11 @@
 
 **When:** the host has no template for `vm_template` to name, for example
 after a rebuild, or a new template should reach the cluster (a Debian point
-release, a change in [metal/packer/](../../metal/packer/)). Existing VMs don't
-change: see [how VMs are built](../systems/proxmox.md#how-vms-are-built).
+release, a change in [metal/packer/](../../metal/packer/)). For a new Debian
+release, first set `iso_url` and `iso_checksum` in
+[debian.variables.pkr.hcl](../../metal/packer/debian.variables.pkr.hcl): the
+ISO under `cdimage/release/<version>/amd64/iso-cd/`, and its line in
+`SHA256SUMS` next to it. Existing VMs don't change: see [how VMs are built](../systems/proxmox.md#how-vms-are-built).
 
 ## Before you start
 
@@ -21,8 +24,9 @@ change: see [how VMs are built](../systems/proxmox.md#how-vms-are-built).
 
 1. `just create-vm-template`. The build takes a while: the Debian installer
    runs, then the [Ansible baseline](../../metal/packer/ansible/debian_config.yml).
-   The new template's name is in the last lines of the output, and in `qm list`
-   on the host: `debian-12.7.0-amd64-netinst-<date>T<time>`.
+   The new template's name is in the last lines of the output:
+   `debian-<version>-amd64-netinst-<date>T<time>`. To list every VM and
+   template on the host: `ssh root@pve.lan.qidux.com qm list`.
 2. To use it, set `vm_template` to that name: the default in
    [metal/vars.tf](../../metal/vars.tf) for production, or
    `metal/<instance>.tfvars`.
@@ -32,9 +36,8 @@ change: see [how VMs are built](../systems/proxmox.md#how-vms-are-built).
 
 ## Verify
 
-* `qm list` on the host shows the template, and
-  `qm config <id> | grep -E '^(template|tags)'` shows `template: 1` and
-  `tags: debian_12;template`.
+* `just pve-vm <template name>` shows `template: 1` and
+  `tags: debian_<major>;template`.
 * `just tofu metal plan` (with the instance's `-var-file`) shows no changes
   to existing VMs.
 
@@ -45,12 +48,11 @@ change: see [how VMs are built](../systems/proxmox.md#how-vms-are-built).
 * **401 or "permission check failed":** the token is wrong or its role lacks
   a privilege. Compare the `Terraform` role with the list in
   [metal/README.md](../../metal/README.md#proxmox-authentication)
-  (`pveum role list` on the host).
-* **The ISO download fails with 404:** the default `iso_url` points at
-  Debian's `current/` directory, which now serves Debian 13 (#55). Until #55
-  lands, build the same image from the archive:
-  `PKR_VAR_iso_url=https://cdimage.debian.org/cdimage/archive/12.7.0/amd64/iso-cd/debian-12.7.0-amd64-netinst.iso just create-vm-template`.
-  The checksum is the same.
+  (`ssh root@pve.lan.qidux.com pveum role list`).
+* **Both ISO downloads fail with 404:** the build tries the release under
+  `cdimage/release/` and then `cdimage/archive/`. If neither has it, the
+  version in `iso_url` is wrong: compare it with
+  <https://cdimage.debian.org/cdimage/archive/>.
 * **The build hangs at the installer's boot or waiting for SSH:** the build
   VM can't reach the preseed on port 8100. Open the VM's console in the
   Proxmox UI to see where it stopped, and check the firewall on the

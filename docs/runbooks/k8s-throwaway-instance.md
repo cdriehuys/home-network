@@ -130,8 +130,13 @@ production.
   5 failed validations per name per hour. While you debug, set
   `cert_issuer = "letsencrypt-staging"` in `platform/proof.tfvars` and apply.
   Set it back once issuance works: the staging certificate isn't trusted.
-* **`destroy` hangs on a namespace:** something has a finalizer. If the VMs
-  are going away anyway, skip ahead: destroy `metal`, then delete the
+* **`destroy` hangs on the `argocd` namespace:** an Application still has
+  Argo CD's finalizer, and Argo CD is already gone, so nothing clears it
+  (step 1 was skipped or didn't finish). `kubectl describe ns argocd` names
+  it. Remove the finalizer and the destroy carries on:
+  `kubectl -n argocd patch application <name> --type json -p '[{"op":"remove","path":"/metadata/finalizers"}]'`.
+* **`destroy` hangs on another namespace:** something has a finalizer. If the
+  VMs are going away anyway, skip ahead: destroy `metal`, then delete the
   platform workspace with `workspace delete -force proof`.
 * **Production changed:** stop. Check that `TF_WORKSPACE` was set for every
   command. The justfile refuses `metal-provision` and `platform` without it,

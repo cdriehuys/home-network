@@ -28,8 +28,8 @@ way: a new server means a new cluster
 
 1. Drain the agent:
    `kubectl drain proof-agent-1 --ignore-daemonsets --delete-emptydir-data`.
-2. Check on the host that no app volume is still attached: `qm list` for
-   the VM ID, then `qm config <id> | grep -E '^scsi'` shows only `scsi0`. A
+2. Check that no app volume is still attached: `just pve-vm proof-agent-1`
+   lists only `scsi0` among its disks. A
    `vm-9999-pvc-*` disk there means a pod still uses it: find it with
    `kubectl get pods -A -o wide | grep proof-agent-1`.
 3. Delete the node, so the new VM can join with the same name. k3s refuses a
@@ -53,7 +53,7 @@ way: a new server means a new cluster
 * `kubectl get nodes -o wide`: the agent is `Ready` and schedulable.
 * The agent was cloned from the new template: the `clone` block in
   `just tofu metal state show 'proxmox_virtual_environment_vm.k8s["proof-agent-1"]'`
-  has the template's ID (`qm list` on the host).
+  has the template's ID (`just pve-vm <template name>`).
 * `kubectl get node proof-agent-1 --show-labels` includes
   `topology.kubernetes.io/zone=pve`.
 * Pods that were drained are `Running` again: `kubectl get pods -A | grep -v Running`.

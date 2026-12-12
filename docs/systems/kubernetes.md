@@ -56,7 +56,7 @@ per instance:
 | Ingress domain | `proxy2.lan.qidux.com` | `proof.lan.qidux.com` | `ingress_domain` |
 | Apps the root Application syncs | all `apps/*.yaml` | `homepage.yaml` | `apps_include` |
 | Private apps | yes | none | `private_apps_repo` |
-| VM template | `debian-12.7.0-amd64-netinst-2025-10-28T21-12-48` | the same | `vm_template` |
+| VM template | `debian-13.8.0-amd64-netinst-2026-12-12T18-27-23` | the same | `vm_template` |
 | Kubeconfig | `platform/.kubeconfig` | `platform/.kubeconfig.proof` | the workspace name |
 | State | `<stack>/terraform.tfstate` | `env:/proof/<stack>/terraform.tfstate` | the workspace name |
 
@@ -102,9 +102,14 @@ The live `k8s-server` was built before that and differs until the cutover
   `proxmox` is the only default ([Storage](#storage)).
   `--node-taint=CriticalAddonsOnly=true:NoExecute` keeps app pods on the
   agents. The live server doesn't have it yet.
-* **OS:** Debian 12 from the Packer template ([how VMs are built](./proxmox.md#how-vms-are-built)),
+* **OS:** Debian 13 from the Packer template ([how VMs are built](./proxmox.md#how-vms-are-built)),
   kept up to date as in [OS updates](#os-updates). Ansible also installs
-  `nfs-common` and node_exporter ([site.yml](../../metal/site.yml)).
+  `nfs-common` and node_exporter ([site.yml](../../metal/site.yml)). No
+  Docker: k3s runs its own containerd. The live nodes were built from the
+  older Debian 12 template and stay on it until the cutover (#27).
+* **No swap:** the template has no swap partition. kubelet expects swap
+  off, and without it a node under memory pressure evicts pods instead of
+  slowing down. Each VM's RAM is set in [metal/vars.tf](../../metal/vars.tf).
 * **Live (2026-12-08):** all four nodes `Ready` on `v1.32.1+k3s1`, kernel
   6.1.0-40, containerd 1.7.23-k3s2. Built 2025-10-28.
 
@@ -285,7 +290,7 @@ home directory instead, and the mount fails with `mount error(2): No such
 file or directory`.
 
 The nodes don't need `cifs-utils`: the driver's node pod runs `mount.cifs`
-itself, and the Debian 12 kernel has the `cifs` module.
+itself, and the Debian 13 kernel has the `cifs` module.
 
 Live (2026-12-08): a test pod mounted a temporary credentialed share, wrote
 and read a file, then read it again after moving from `k8s-agent-3` to

@@ -39,7 +39,7 @@ variable "first_ip" {
 variable "vm_template" {
   type        = string
   description = "Name of the Packer template new VMs clone. Changing it doesn't touch existing VMs: see docs/runbooks/k8s-replace-agent.md."
-  default     = "debian-12.7.0-amd64-netinst-2025-10-28T21-12-48"
+  default     = "debian-13.8.0-amd64-netinst-2026-12-12T18-27-23"
 }
 
 variable "agent_count" {

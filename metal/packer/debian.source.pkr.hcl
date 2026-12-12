@@ -1,4 +1,4 @@
-source "proxmox-iso" "debian-12" {
+source "proxmox-iso" "debian" {
   proxmox_url              = "https://${var.proxmox_host}/api2/json"
   username                 = var.proxmox_username
   token                    = var.proxmox_token
@@ -7,14 +7,14 @@ source "proxmox-iso" "debian-12" {
 
   vm_name              = "${trimsuffix(basename(var.iso_url), ".iso")}-${formatdate("YYYY-MM-DD'T'hh-mm-ss", timestamp())}"
   template_description = <<EOF
-  # Debian 12 Bookworm Template
+  # Debian ${local.debian_major} Template
 
   A template for Debian VMs using cloud-init for initial provisioning.
 
   **Created:** ${formatdate("YYYY-MM-DD hh:mm:ss ZZZ", timestamp())}
   EOF
 
-  tags                    = "debian_12;template"
+  tags                    = "debian_${local.debian_major};template"
   os                      = "l26"
   cpu_type                = "x86-64-v2-AES"
   sockets                 = "1"
@@ -41,7 +41,7 @@ source "proxmox-iso" "debian-12" {
   }
 
   boot_iso {
-    iso_url          = var.iso_url
+    iso_urls         = local.iso_urls
     iso_checksum     = var.iso_checksum
     iso_storage_pool = "local"
     unmount          = true
