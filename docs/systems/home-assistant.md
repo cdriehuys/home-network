@@ -80,8 +80,7 @@ The stick is a Silicon Labs CP2102N (`10c4:ea60`) on the
 
 * **Mapping:** [metal/main.tf](../../metal/main.tf) defines a Proxmox USB
   resource mapping, `zwave`, by vendor and product ID. The VM gets it through
-  the `usb_mappings` input of the
-  [`debian-vm` module](../../metal/modules/debian-vm/vm.tf).
+  the `usb` block in [metal/vms.tf](../../metal/vms.tf).
 * **Which VM:** `zwave_vm` in [metal/vars.tf](../../metal/vars.tf). Only that
   VM gets the mapping.
 * **Privileges:** the `terraform@pve` token needs `Mapping.Audit`,

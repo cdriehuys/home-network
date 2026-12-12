@@ -96,40 +96,6 @@ resource "tls_private_key" "provisioning_key" {
   algorithm = "ED25519"
 }
 
-module "k8s_server" {
-  source = "./modules/debian-vm"
-
-  name = local.server_name
-  tags = ["k8s"]
-
-  cpu_cores       = var.server_cpu
-  memory          = var.server_memory
-  disk_size       = var.server_disk
-  authorized_keys = [resource.tls_private_key.provisioning_key.public_key_openssh]
-
-  ipv4_address = cidrhost(var.network_cidr, var.first_ip)
-
-  usb_mappings = var.zwave_vm == local.server_name ? local.zwave_mappings : []
-}
-
-module "k8s_agents" {
-  source = "./modules/debian-vm"
-
-  count = var.agent_count
-
-  name = "${var.vm_name_prefix}-agent-${count.index + 1}"
-  tags = ["k8s"]
-
-  cpu_cores       = var.agent_cpu
-  memory          = var.agent_memory
-  disk_size       = var.agent_disk
-  authorized_keys = [resource.tls_private_key.provisioning_key.public_key_openssh]
-
-  ipv4_address = cidrhost(var.network_cidr, var.first_ip + 1 + count.index)
-
-  usb_mappings = var.zwave_vm == "${var.vm_name_prefix}-agent-${count.index + 1}" ? local.zwave_mappings : []
-}
-
 output "provisioning_key_private" {
   description = "SSH private key used to provision VMs"
   sensitive   = true
@@ -139,17 +105,4 @@ output "provisioning_key_private" {
 output "provisioning_key_public" {
   description = "SSH public key for provisioning VMs"
   value       = resource.tls_private_key.provisioning_key.public_key_openssh
-}
-
-locals {
-  k8s_agents = {
-    for vm in module.k8s_agents : vm.name => vm.ipv4_address
-  }
-}
-
-output "vms" {
-  description = "A mapping of VM names to their IPv4 addresses"
-  value = merge(local.k8s_agents, {
-    (local.server_name) = module.k8s_server.ipv4_address
-  })
 }

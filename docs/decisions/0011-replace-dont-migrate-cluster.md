@@ -23,7 +23,7 @@
 * The cluster has one server, with a SQLite datastore. A new server VM
   starts a new cluster. The Z-Wave stick is passed through to one agent.
 * Every VM clones the newest Packer template, which is looked up at plan
-  time ([vm.tf](../../metal/modules/debian-vm/vm.tf)). A new template makes
+  time ([vm.tf](https://github.com/cdriehuys/home-network/blob/fd639fa/metal/modules/debian-vm/vm.tf)). A new template makes
   OpenTofu plan to replace every VM at once.
 
 ## Decision

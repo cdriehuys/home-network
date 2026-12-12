@@ -32,19 +32,19 @@ The code assumes all of these. Changing one means changing the linked code.
 
 | Requirement | Assumed by |
 |-------------|------------|
-| Node name `pve`, DNS name `pve.lan.qidux.com`, API on port 8006 | [metal/main.tf](../../metal/main.tf), [debian-vm/vm.tf](../../metal/modules/debian-vm/vm.tf), Packer [variables](../../metal/packer/debian-12-bookworm.variables.pkr.hcl) |
+| Node name `pve`, DNS name `pve.lan.qidux.com`, API on port 8006 | [metal/main.tf](../../metal/main.tf), [vms.tf](../../metal/vms.tf), Packer [variables](../../metal/packer/debian-12-bookworm.variables.pkr.hcl) |
 | A TLS certificate that clients trust. Packer and Terraform verify it. | Packer [source](../../metal/packer/debian-12-bookworm.source.pkr.hcl) (`insecure_skip_tls_verify = false`) |
 | Storage IDs `local` (ISOs, CT templates) and `local-lvm` (guest disks). The installer creates both on an ext4/LVM install. A ZFS install names it `local-zfs` instead. | Packer source |
-| Bridge `vmbr0` on 192.168.1.0/24, gateway 192.168.1.1 | vm.tf, Packer source |
+| Bridge `vmbr0` on 192.168.1.0/24, gateway 192.168.1.1 | vms.tf, Packer source |
 | 192.168.1.5–.8 free and outside the DHCP range (k3s VMs). .63 for the host. Other [cluster instances](./kubernetes.md#instances) need their own range (`proof`: .9–.10). | [metal/main.tf](../../metal/main.tf) (`first_ip`), `metal/<instance>.tfvars` |
-| CPU supports `x86-64-v2-AES` | vm.tf, Packer source |
+| CPU supports `x86-64-v2-AES` | vms.tf, Packer source |
 | Root SSH from the workstation, key in the SSH agent | [metal/main.tf](../../metal/main.tf) (provider `ssh` block) |
 | `terraform@pve` user, `Terraform` role (including `Mapping.*` for the Z-Wave stick, and `Realm.AllocateUser` and `Permissions.Modify` for the CSI user) and API token | [metal/README.md](../../metal/README.md#proxmox-authentication) |
 | `kubernetes-csi@pve` user, `CSI` role and token `csi`, with `-<instance>` added for other cluster instances. OpenTofu makes them; nothing to do by hand. | [metal/csi.tf](../../metal/csi.tf), read by [platform/storage.tf](../../platform/storage.tf) |
 | A user and password Packer can log in with | [metal/packer/README.md](../../metal/packer/README.md#configuration) |
 | The build VM can reach the workstation on TCP 8100 (Packer's HTTP server serves the preseed) | Packer source, [packer README](../../metal/packer/README.md#packer-http-server-connection) |
 | B2 bucket `cdriehuys-homelab-tofu-state`, with its key and the state passphrase in `.env` ([Backblaze B2](./backblaze-b2.md#opentofu-state-bucket)). `metal/` state holds the VM provisioning key. The current production cluster's state is in Terraform Cloud org `cdriehuys-lan` (workspace tagged `homelab`), and stays there until that cluster is replaced ([ADR 0011](../decisions/0011-replace-dont-migrate-cluster.md)). | [metal/main.tf](../../metal/main.tf) (`backend "s3"`) |
-| At least one template tagged `debian_12;template` before `tofu apply` | vm.tf (fails with an index error otherwise, #24) |
+| At least one template tagged `debian_12;template` before `tofu apply` | vms.tf (fails with an index error otherwise, #24) |
 
 ## Bootstrap from bare metal
 
@@ -129,11 +129,10 @@ fine at this load.
    workstation, runs the [Ansible baseline](../../metal/packer/ansible/debian_config.yml),
    copies the cloud-init config, and saves a template tagged
    `debian_12;template`.
-2. [Terraform](../../metal/main.tf) clones the newest template through the
-   [`debian-vm` module](../../metal/modules/debian-vm/vm.tf). Cloud-init sets
-   the static IP and creates the `provisioning` user with a key that Terraform
-   generates. A clone keeps the template's disk settings, so the module
-   declares the same values (`iothread` on, `replicate` off). Change them in
+2. OpenTofu ([metal/vms.tf](../../metal/vms.tf)) clones the newest template.
+   Cloud-init sets the static IP and creates the `provisioning` user with a
+   key that OpenTofu generates. A clone keeps the template's disk settings,
+   so vms.tf declares the same values (`iothread` on, `replicate` off). Change them in
    both places together.
 3. [Ansible](../../metal/site.yml) waits for SSH, then installs k3s. The
    inventory comes from Terraform's `vms` output
@@ -159,9 +158,9 @@ Run it with `just create-vm-template`, then `just metal`.
 * **One disk.** If the NVMe fails, everything on the host is gone. Recovery is
   [Bootstrap from bare metal](#bootstrap-from-bare-metal) plus restores from
   `nas`.
-* **Ballooning does nothing.** vm.tf sets `floating` equal to `dedicated`, so
+* **Ballooning does nothing.** vms.tf sets `floating` equal to `dedicated`, so
   the balloon minimum is the full amount and the host never reclaims memory.
-* **No template means an index error** in vm.tf instead of a clear message
+* **No template means an index error** in vms.tf instead of a clear message
   (#24).
 * **Packer from the devcontainer:** the build VM must reach port 8100 on the
   machine running Packer. Inside a container this needs a published port.
