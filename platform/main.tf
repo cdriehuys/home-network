@@ -96,7 +96,7 @@ resource "helm_release" "cilium" {
   name       = "cilium"
   repository = "https://helm.cilium.io/"
   chart      = "cilium"
-  version    = "1.17.0"
+  version    = "1.20.5"
 
   namespace        = "cilium"
   create_namespace = true
@@ -131,7 +131,7 @@ resource "helm_release" "argocd" {
   name       = "argocd"
   repository = "https://argoproj.github.io/argo-helm"
   chart      = "argo-cd"
-  version    = "7.6.9"
+  version    = "10.20.9"
 
   namespace = local.argocd_namespace
 

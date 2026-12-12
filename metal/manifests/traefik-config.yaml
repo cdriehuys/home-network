@@ -9,8 +9,10 @@ spec:
   valuesContent: |-
     ports:
       web:
-        # Redirect all HTTP requests to HTTPS. This key is for chart 27
-        # (Traefik v2); the Traefik v3 charts call it
-        # ports.web.http.redirections.entryPoint.
-        redirectTo:
-          port: websecure
+        # Redirect all HTTP requests to HTTPS.
+        http:
+          redirections:
+            entryPoint:
+              to: websecure
+              scheme: https
+              permanent: true

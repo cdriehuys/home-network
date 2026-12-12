@@ -91,11 +91,11 @@ plane ([ADR 0013](../decisions/0013-k3s-server-sqlite-control-plane-only.md)).
 The live `k8s-server` was built before that and differs until the cutover
 (#27).
 
-* **k3s:** `v1.32.1+k3s1`, pinned in
+* **k3s:** `v1.36.7+k3s1`, pinned in
   [group_vars/all/k3s.yml](../../metal/group_vars/all/k3s.yml). Installed by
-  the `k3s.orchestration` collection ([k3s-ansible](https://github.com/k3s-io/k3s-ansible)),
-  pinned to a 2024-10-08 commit in [requirements.yml](../../requirements.yml).
-  Updating both is #13.
+  the `k3s.orchestration` collection ([k3s-ansible](https://github.com/k3s-io/k3s-ansible))
+  1.3.0, pinned in [requirements.yml](../../requirements.yml). The live
+  cluster runs `v1.32.1+k3s1` until the cutover (#27).
 * **Server args:** `--flannel-backend=none --disable-network-policy`, so Cilium
   can be the CNI. Until `just platform` installs Cilium, nodes stay `NotReady`.
   `--disable=local-storage` turns off k3s's `local-path` StorageClass, so
@@ -130,7 +130,7 @@ The live `k8s-server` was built before that and differs until the cutover
   A new template for the server means a new cluster
   ([ADR 0011](../decisions/0011-replace-dont-migrate-cluster.md)).
 * **k3s itself** isn't an apt package, so neither path touches it. Its
-  version is `k3s_version` (#13).
+  version is `k3s_version`.
 * **Live (2026-12-12):** the live nodes were built before site.yml turned
   unattended-upgrades on. Their last package upgrade was at build time,
   2025-10-28 (checked on `k8s-agent-3`).
@@ -139,18 +139,19 @@ The live `k8s-server` was built before that and differs until the cutover
 
 | Component | Version | Installed by | Notes |
 |-----------|---------|--------------|-------|
-| Cilium | chart 1.17.0 | [platform/main.tf](../../platform/main.tf) | CNI. Namespace `cilium`, 1 operator replica, Prometheus metrics on. |
-| Argo CD | chart `argo-cd` 7.6.9 | [platform/main.tf](../../platform/main.tf) | Namespace `argocd`. Server runs `--insecure`; TLS ends at the ingress. The root Application `root` comes from chart `argocd-apps` 2.0.10 ([platform/apps.tf](../../platform/apps.tf)); see [Apps](#apps). |
-| cert-manager | v1.17.2 | [platform/cert-manager.tf](../../platform/cert-manager.tf) | ClusterIssuers `letsencrypt-production` and `letsencrypt-staging`, Cloudflare DNS-01. They and the wildcard Certificate come from the local chart [platform/charts/certificates](../../platform/charts/certificates/) (release `certificates` in `cert-manager`). Issues `lan-wildcard-tls` in `default` for `proxy2.lan.qidux.com` and `*.proxy2.lan.qidux.com`. |
-| reflector | v9.1.37 | [platform/cert-manager.tf](../../platform/cert-manager.tf) | Copies `default/lan-wildcard-tls` into other namespaces, using annotations the Certificate's `secretTemplate` ([wildcard-certificate.yaml](../../platform/charts/certificates/templates/wildcard-certificate.yaml)) puts on the source. It creates the `argocd` copy itself (auto-reflection) whenever the source appears or changes. App namespaces ask for their copies in their manifests; `reflection-allowed` permits that. A namespace without a filled copy gets Traefik's self-signed default certificate. |
+| Cilium | chart 1.20.5 | [platform/main.tf](../../platform/main.tf) | CNI. Namespace `cilium`, 1 operator replica, Prometheus metrics on. |
+| Argo CD | chart `argo-cd` 10.20.9 (v3.6.6) | [platform/main.tf](../../platform/main.tf) | Namespace `argocd`. Server runs `--insecure`; TLS ends at the ingress. The chart adds NetworkPolicies for Argo CD's pods, which Cilium enforces; `argocd-server` accepts traffic from anywhere. The root Application `root` comes from chart `argocd-apps` 2.0.10 ([platform/apps.tf](../../platform/apps.tf)); see [Apps](#apps). |
+| cert-manager | v1.21.3 | [platform/cert-manager.tf](../../platform/cert-manager.tf) | ClusterIssuers `letsencrypt-production` and `letsencrypt-staging`, Cloudflare DNS-01. They and the wildcard Certificate come from the local chart [platform/charts/certificates](../../platform/charts/certificates/) (release `certificates` in `cert-manager`). Issues `lan-wildcard-tls` in `default` for `proxy2.lan.qidux.com` and `*.proxy2.lan.qidux.com`. |
+| reflector | 10.0.81 | [platform/cert-manager.tf](../../platform/cert-manager.tf) | Copies `default/lan-wildcard-tls` into other namespaces, using annotations the Certificate's `secretTemplate` ([wildcard-certificate.yaml](../../platform/charts/certificates/templates/wildcard-certificate.yaml)) puts on the source. It creates the `argocd` copy itself (auto-reflection) whenever the source appears or changes. App namespaces ask for their copies in their manifests; `reflection-allowed` permits that. A namespace without a filled copy gets Traefik's self-signed default certificate. |
 | sealed-secrets | chart 2.17.0 | Argo CD app [apps/sealed-secrets](../../apps/sealed-secrets/) | Controller `sealed-secrets` in `kube-system`, not the chart's usual `sealed-secrets-controller`, so `kubeseal` needs `--controller-name sealed-secrets`. Chart repo is `https://bitnami.github.io/sealed-secrets`. Key renewal is off; the keys are backed up ([Sealing keys](#sealing-keys)). |
-| Traefik | 2.11.18 (chart 27.0.201+up27.0.2) | k3s built-in, values in [metal/manifests/traefik-config.yaml](../../metal/manifests/traefik-config.yaml) | The only IngressClass. servicelb exposes ports 80 and 443 on all four node IPs (.5–.8). Port 80 redirects every request to HTTPS (301 for GET, 308 for other methods). See [Traefik settings](#traefik-settings). |
+| Traefik | 3.7.19 (chart 40.1.8+up40.1.0), chosen by k3s | k3s built-in, values in [metal/manifests/traefik-config.yaml](../../metal/manifests/traefik-config.yaml) | The only IngressClass. servicelb exposes ports 80 and 443 on all four node IPs (.5–.8). Port 80 redirects every request to HTTPS (301 for GET, 308 for other methods). See [Traefik settings](#traefik-settings). |
 | csi-driver-smb | chart 1.20.4 | [platform/storage.tf](../../platform/storage.tf) | Namespace `kube-system`: one controller, plus a node pod on every node. Static PVs only, no StorageClass. See [SMB shares](#smb-shares). |
 | Proxmox CSI | chart `proxmox-csi-plugin` 0.5.17 (v0.23.0) | [platform/storage.tf](../../platform/storage.tf) | Namespace `csi-proxmox`: one controller, plus a node pod on every node. Makes the default StorageClass `proxmox`. Its Proxmox token comes from metal/ ([Proxmox CSI](#proxmox-csi)). |
 
-All Helm releases match the pins above. csi-driver-smb was installed on
+The live cluster runs older releases until the cutover (#27): Cilium 1.17.0,
+`argo-cd` 7.6.9 (v2.12.4), cert-manager v1.17.2, reflector v9.1.37 and
+Traefik 2.11.18 (chart 27.0.201+up27.0.2). csi-driver-smb was installed on
 2026-12-08; the others on 2025-10-28.
-Argo CD's app version is v2.12.4.
 
 ### Traefik settings
 
@@ -164,12 +165,14 @@ k3s installs Traefik itself. Its chart values are overridden by the
 * **Without Ansible** (it reads the SSH key from `metal/` outputs):
   `kubectl apply -f metal/manifests/traefik-config.yaml` gives the same
   result. Run `just metal-configure` later so the file is also on the server.
+  Not on the live cluster: its Traefik v2 chart uses `ports.web.redirectTo`
+  and ignores the v3 keys in the file, so the redirect would stop.
 * **Check:** `curl -sI http://argocd.proxy2.lan.qidux.com` returns `308` (a HEAD request) with
   an `https://` `Location`. Every Ingress needs a `tls:` block, because port 80
   only redirects.
-* **On a k3s update** (#13): newer k3s ships Traefik v3, which moves the
-  redirect to `ports.web.http.redirections.entryPoint`. Update the file
-  in the same change and run the check above.
+* **On a k3s update:** the new k3s may bring a new Traefik chart. Check the
+  file against that chart's `values.yaml` in the same change, and run the
+  check above ([ADR 0014](../decisions/0014-keep-k3s-bundled-traefik.md)).
 
 ## Apps
 
@@ -420,11 +423,12 @@ only at startup. It seals new secrets with the newest key.
   [metal/group_vars/all/vault.yml](../../metal/group_vars/all/vault.yml),
   encrypted with Ansible Vault. It uses the same password as `provisioning/`.
   Read it with `ansible-vault view metal/group_vars/all/vault.yml`.
-* Ansible writes it as `K3S_TOKEN` in `/etc/systemd/system/k3s.service.env`
-  on the server and `k3s-agent.service.env` on agents. Agents use it every
-  time they start, not only to join.
-* Keep it hex (`openssl rand -hex 32`): the k3s-ansible role puts the token
-  inside a regex.
+* Ansible writes it as `token:` in `/etc/rancher/k3s/config.yaml` on the
+  server (mode `600`, `k3s_server_config_mode`), and as `K3S_TOKEN` in
+  `/etc/systemd/system/k3s-agent.service.env` on agents. Agents use it every
+  time they start, not only to join. The live cluster's server has it in
+  `/etc/systemd/system/k3s.service.env` instead, until the cutover (#27).
+* Make a new one with `openssl rand -hex 32`.
 * Rotated on 2026-12-08. A backup of `k8s-server` from before then needs the
   old token, `change-me-later`, to start. It's in git history.
 
@@ -442,7 +446,7 @@ restart the server with the new token before step 2, it won't start.
 
    ```shell
    ansible k8s_server -i inventory --private-key "$key" -b -m lineinfile \
-     -a 'path=/etc/systemd/system/k3s.service.env regexp=^K3S_TOKEN= line=K3S_TOKEN={{ k3s_token }}'
+     -a 'path=/etc/rancher/k3s/config.yaml regexp=^token: line="token: {{ k3s_token }}"'
    ansible k8s_agents -i inventory --private-key "$key" -b -m lineinfile \
      -a 'path=/etc/systemd/system/k3s-agent.service.env regexp=^K3S_TOKEN= line=K3S_TOKEN={{ k3s_token }}'
    ```
@@ -498,8 +502,10 @@ restart the server with the new token before step 2, it won't start.
   k3s ran out of memory on restart.
 * **cilium-operator has restarted about 6,500 times,** likely from losing its
   leader lease while the API was slow. It was stable after the restart.
-* **Workstation `kubectl` is v1.20,** 12 minor versions behind the server.
-  Simple commands work. Upgrade it if something odd happens.
+* **Use `kubectl-1.32` against the live cluster.** The devcontainer's
+  `kubectl` follows `k3s_version` and is more than one minor version ahead of
+  the live cluster's v1.32. The devcontainer also has `kubectl-1.32` for it,
+  until the cutover (#27).
 * **Harmless warnings:** `InvalidDiskCapacity` and
   `PossibleMemoryBackedVolumesOnDisk` on every node, and image GC on
   `k8s-server` failing to free space. The wildcard certificate and both

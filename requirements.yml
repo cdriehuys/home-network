@@ -3,8 +3,7 @@ collections:
   - name: community.general
   - name: k3s.orchestration
     source: https://github.com/k3s-io/k3s-ansible.git
-    # Commit from 2024-10-08
-    version: 99fa632acb713758c8ee376e2a6cc9d03404914c
+    version: 1.3.0
     type: git
 
 roles:

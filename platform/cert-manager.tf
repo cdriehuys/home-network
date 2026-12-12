@@ -25,7 +25,7 @@ resource "helm_release" "cert_manager" {
   name       = "cert-manager"
   repository = "https://charts.jetstack.io"
   chart      = "cert-manager"
-  version    = "v1.17.2"
+  version    = "v1.21.3"
 
   namespace        = local.cert_manager_namespace
   create_namespace = true
@@ -99,6 +99,6 @@ resource "helm_release" "reflector" {
   name       = "reflector"
   repository = "https://emberstack.github.io/helm-charts"
   chart      = "reflector"
-  version    = "v9.1.37"
+  version    = "10.0.81"
 }
 

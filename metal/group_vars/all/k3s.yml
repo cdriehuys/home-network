@@ -1,4 +1,4 @@
-k3s_version: "v1.32.1+k3s1"
+k3s_version: "v1.36.7+k3s1"
 # Disable CNI plugin and network policy enforcer to allow for installing
 # Cilium later. The taint keeps app pods off the server (ADR 0013).
 extra_server_args: "--flannel-backend=none --disable-network-policy --disable=local-storage --node-taint=CriticalAddonsOnly=true:NoExecute"
@@ -6,6 +6,8 @@ extra_agent_args: ""
 
 # Encrypted in vault.yml. See docs/systems/kubernetes.md#join-token.
 token: "{{ k3s_token }}"
+# The server's config.yaml holds the token, so only root reads it.
+k3s_server_config_mode: "0600"
 api_endpoint: "{{ groups['k8s_server'][0] }}"
 
 server_group: k8s_server

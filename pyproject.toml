@@ -2,9 +2,10 @@
 name = "home-network"
 version = "0"
 description = "Python tools for the home network: Ansible and its dependencies."
-requires-python = ">=3.11"
+requires-python = ">=3.13"
 dependencies = [
-    "ansible==11.13.0",
+    "ansible==15.1.0",
+    "netaddr==1.3.0",
     "requests==2.31.0",
 ]
 
