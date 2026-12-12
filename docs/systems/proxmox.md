@@ -41,10 +41,9 @@ The code assumes all of these. Changing one means changing the linked code.
 | Root SSH from the workstation, key in the SSH agent | [metal/main.tf](../../metal/main.tf) (provider `ssh` block) |
 | `terraform@pve` user, `Terraform` role (including `Mapping.*` for the Z-Wave stick, and `Realm.AllocateUser` and `Permissions.Modify` for the CSI user) and API token | [metal/README.md](../../metal/README.md#proxmox-authentication) |
 | `kubernetes-csi@pve` user, `CSI` role and token `csi`, with `-<instance>` added for other cluster instances. OpenTofu makes them; nothing to do by hand. | [metal/csi.tf](../../metal/csi.tf), read by [platform/storage.tf](../../platform/storage.tf) |
-| A user and password Packer can log in with | [metal/packer/README.md](../../metal/packer/README.md#configuration) |
 | The build VM can reach the workstation on TCP 8100 (Packer's HTTP server serves the preseed) | Packer source, [packer README](../../metal/packer/README.md#packer-http-server-connection) |
 | B2 bucket `cdriehuys-homelab-tofu-state`, with its key and the state passphrase in `.env` ([Backblaze B2](./backblaze-b2.md#opentofu-state-bucket)). `metal/` state holds the VM provisioning key. The current production cluster's state is in Terraform Cloud org `cdriehuys-lan` (workspace tagged `homelab`), and stays there until that cluster is replaced ([ADR 0011](../decisions/0011-replace-dont-migrate-cluster.md)). | [metal/main.tf](../../metal/main.tf) (`backend "s3"`) |
-| At least one template tagged `debian_12;template` before `tofu apply` | vms.tf (fails with an index error otherwise, #24) |
+| The template named by `vm_template` exists before `tofu apply` | [metal/vars.tf](../../metal/vars.tf), `metal/<instance>.tfvars`. vms.tf fails with a message listing the templates that exist. |
 
 ## Bootstrap from bare metal
 
@@ -77,9 +76,10 @@ step 9 is where the code takes over.
 7. **SSH:** add the workstation's public key to `/root/.ssh/authorized_keys`.
 8. **API users:**
    * `terraform@pve` and its token: [metal/README.md](../../metal/README.md#proxmox-authentication)
-     (#2 will automate this). The token goes in `metal/local.auto.tfvars`.
-   * Packer credentials go in `metal/packer/local.auto.pkrvars.hcl`.
-9. **Hand off to code:** `just create-vm-template`, then follow the
+     (#2 will automate this). The token goes in `.env` as
+     `TF_VAR_proxmox_api_token`. OpenTofu and Packer both use it.
+9. **Hand off to code:** build a template
+    ([runbook](../runbooks/proxmox-build-vm-template.md)), then follow the
     [Kubernetes bootstrap](./kubernetes.md#bootstrap-from-zero).
 
 ## Storage
@@ -96,7 +96,7 @@ The `pve` volume group has 16 GB unallocated. Swap is an 8 GB LV.
 
 | ID | Name | Kind | vCPU | RAM | Disk | Made by | Notes |
 |----|------|------|------|-----|------|---------|-------|
-| 100, 112 | `debian-12.7.0-…-2025-10-28T…` | VM template | 2 | 2 GB | 10 GB | Packer | Terraform clones the newest by name (112). 100 is stale. |
+| 100, 112 | `debian-12.7.0-…-2025-10-28T…` | VM template | 2 | 2 GB | 10 GB | Packer | 112 is the one `vm_template` names for production and `proof`. 100 is stale. |
 | 101 | Plex | VM | 4 | 4 GB | 32 GB | Hand (2023, Debian 11 ISO) | GTX 980 Ti passthrough. Ansible adoption is #1. |
 | 113 | k8s-agent-1 | VM | 2 | 4 GB | 30 GB | Terraform | .6. Z-Wave stick passthrough (`zwave_vm` in [metal/vars.tf](../../metal/vars.tf)). |
 | 114 | k8s-server | VM | 2 | 4 GB | 40 GB | Terraform | .5. Needs 4 GB ([why](./kubernetes.md#quirks)). |
@@ -129,16 +129,24 @@ fine at this load.
    workstation, runs the [Ansible baseline](../../metal/packer/ansible/debian_config.yml),
    copies the cloud-init config, and saves a template tagged
    `debian_12;template`.
-2. OpenTofu ([metal/vms.tf](../../metal/vms.tf)) clones the newest template.
+2. OpenTofu ([metal/vms.tf](../../metal/vms.tf)) clones the template named
+   by `vm_template` (default in [metal/vars.tf](../../metal/vars.tf),
+   per instance in `metal/<instance>.tfvars`). Existing VMs ignore a change
+   to `vm_template`: it reaches only new VMs and ones replaced on purpose.
    Cloud-init sets the static IP and creates the `provisioning` user with a
    key that OpenTofu generates. A clone keeps the template's disk settings,
-   so vms.tf declares the same values (`iothread` on, `replicate` off). Change them in
-   both places together.
+   so vms.tf declares the same values (`iothread` on, `replicate` off).
+   Change them in both places together.
 3. [Ansible](../../metal/site.yml) waits for SSH, then installs k3s. The
    inventory comes from Terraform's `vms` output
    ([inventory script](../../metal/inventory)).
 
-Run it with `just create-vm-template`, then `just metal`.
+Run it with `just create-vm-template`, set `vm_template` to the new
+template's name, then `just metal`. To move existing
+agents to a new template, set `vm_template` to its name, then replace them
+one at a time ([Kubernetes: replace an agent](../runbooks/k8s-replace-agent.md)).
+Keep a template on the host while any instance names it: the plan fails
+without it.
 
 ## Backups
 
@@ -160,10 +168,10 @@ Run it with `just create-vm-template`, then `just metal`.
   `nas`.
 * **Ballooning does nothing.** vms.tf sets `floating` equal to `dedicated`, so
   the balloon minimum is the full amount and the host never reclaims memory.
-* **No template means an index error** in vms.tf instead of a clear message
-  (#24).
-* **Packer from the devcontainer:** the build VM must reach port 8100 on the
-  machine running Packer. Inside a container this needs a published port.
+* **Packer's HTTP server:** the build VM must reach port 8100 on the
+  machine running Packer. The devcontainer runs on the host network
+  (`--network=host` in [devcontainer.json](../../.devcontainer/devcontainer.json))
+  for this; another container would need the port published.
 * **`pcie_acs_override` and `allow_unsafe_interrupts`** in the kernel command
   line weaken isolation between PCI devices. They're there for the GPU
   passthrough.

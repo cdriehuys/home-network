@@ -1,0 +1,24 @@
+---
+# Rolling OS update of the k3s nodes: `just metal-os-update`. Agents first,
+# the server last, one node at a time. A failure stops the run and leaves
+# that node cordoned. See docs/runbooks/k8s-os-update.md.
+
+- name: Update agents
+  hosts: k8s_agents
+  become: true
+  serial: 1
+  any_errors_fatal: true
+
+  tasks:
+    - name: Update the node
+      ansible.builtin.include_tasks: tasks/os-update-node.yml
+
+- name: Update the server
+  hosts: k8s_server
+  become: true
+  serial: 1
+  any_errors_fatal: true
+
+  tasks:
+    - name: Update the node
+      ansible.builtin.include_tasks: tasks/os-update-node.yml

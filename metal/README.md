@@ -44,7 +44,7 @@ provider][terraform-proxmox]):
 
 ```shell
 pveum user add terraform@pve
-pveum role add Terraform -privs "Datastore.Allocate Datastore.AllocateSpace Datastore.AllocateTemplate Datastore.Audit Pool.Allocate Sys.Audit Sys.Console Sys.Modify SDN.Use VM.Allocate VM.Audit VM.Clone VM.Config.CDROM VM.Config.Cloudinit VM.Config.CPU VM.Config.Disk VM.Config.HWType VM.Config.Memory VM.Config.Network VM.Config.Options VM.Migrate VM.Monitor VM.PowerMgmt User.Modify Mapping.Audit Mapping.Modify Mapping.Use Realm.AllocateUser Permissions.Modify"
+pveum role add Terraform -privs "Datastore.Allocate Datastore.AllocateSpace Datastore.AllocateTemplate Datastore.Audit Pool.Allocate Sys.Audit Sys.Console Sys.Modify SDN.Use VM.Allocate VM.Audit VM.Clone VM.Config.CDROM VM.Config.Cloudinit VM.Config.CPU VM.Config.Disk VM.Config.HWType VM.Config.Memory VM.Config.Network VM.Config.Options VM.Console VM.Migrate VM.Monitor VM.PowerMgmt User.Modify Mapping.Audit Mapping.Modify Mapping.Use Realm.AllocateUser Permissions.Modify"
 pveum aclmod / -user terraform@pve -role Terraform
 pveum user token add terraform@pve provider --privsep=0
 ```
@@ -64,11 +64,22 @@ were added needs them appended:
 pveum role modify Terraform -privs "Realm.AllocateUser Permissions.Modify" -append 1
 ```
 
-The last command spits out an API token which should be added to
-`local.auto.tfvars` in the format:
+`VM.Console` lets Packer type the installer's boot command
+(`just create-vm-template`). A role made before it was added needs it
+appended:
 
-```hcl
-proxmox_api_token = "terraform@pve!provider=xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx"
+```shell
+pveum role modify Terraform -privs "VM.Console" -append 1
 ```
+
+`pveum user token add` prints the token's secret. Put the token in `.env` at the
+repository root (see [.env.example](../.env.example)):
+
+```shell
+TF_VAR_proxmox_api_token=terraform@pve!provider=xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx
+```
+
+OpenTofu reads it as `proxmox_api_token`, and `just create-vm-template` passes
+it to Packer.
 
 [terraform-proxmox]: https://registry.terraform.io/providers/bpg/proxmox/latest/docs#api-token-authentication

@@ -86,6 +86,24 @@
         name: nfs-common
         state: present
 
+    # Daily Debian security updates. Debian's default Automatic-Reboot is
+    # false, so they never reboot a node: `just metal-os-update` does full
+    # upgrades and reboots one node at a time.
+    - name: Install unattended-upgrades
+      ansible.builtin.package:
+        name: unattended-upgrades
+        state: present
+
+    - name: Turn on unattended-upgrades
+      ansible.builtin.copy:
+        dest: /etc/apt/apt.conf.d/20auto-upgrades
+        content: |
+          APT::Periodic::Update-Package-Lists "1";
+          APT::Periodic::Unattended-Upgrade "1";
+        owner: root
+        group: root
+        mode: "0644"
+
 - name: Node exporter
   hosts: metal
   become: true

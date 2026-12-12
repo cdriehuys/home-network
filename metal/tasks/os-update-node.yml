@@ -1,0 +1,51 @@
+---
+# Update one k3s node: drain, upgrade, reboot if needed, wait, uncordon.
+# os-update.yml runs this one node at a time. kubectl runs on the server,
+# which has the admin kubeconfig, so the nodes need no Kubernetes libraries.
+
+- name: Set the node name
+  ansible.builtin.set_fact:
+    # k3s names each node after its hostname, which is the VM name.
+    node_name: "{{ ansible_facts.hostname }}"
+    kubectl_host: "{{ groups['k8s_server'][0] }}"
+
+- name: Drain the node
+  ansible.builtin.command: >-
+    k3s kubectl drain {{ node_name }}
+    --ignore-daemonsets --delete-emptydir-data --timeout=10m
+  delegate_to: "{{ kubectl_host }}"
+  changed_when: true
+
+- name: Upgrade packages
+  ansible.builtin.apt:
+    upgrade: dist
+    update_cache: true
+    autoremove: true
+    # unattended-upgrades or apt-daily may hold the lock.
+    lock_timeout: 300
+
+- name: Check whether a reboot is needed
+  ansible.builtin.stat:
+    path: /var/run/reboot-required
+  register: reboot_required
+
+- name: Reboot
+  ansible.builtin.reboot:
+    reboot_timeout: 600
+  when: reboot_required.stat.exists
+
+# After the server reboots, its API takes a minute to answer, so retry.
+- name: Wait for the node to be Ready
+  ansible.builtin.command: >-
+    k3s kubectl wait --for=condition=Ready node/{{ node_name }} --timeout=30s
+  delegate_to: "{{ kubectl_host }}"
+  register: node_ready
+  until: node_ready.rc == 0
+  retries: 10
+  delay: 15
+  changed_when: false
+
+- name: Uncordon the node
+  ansible.builtin.command: k3s kubectl uncordon {{ node_name }}
+  delegate_to: "{{ kubectl_host }}"
+  changed_when: true

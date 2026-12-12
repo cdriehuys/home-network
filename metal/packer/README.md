@@ -12,22 +12,23 @@ differences from that project are:
 
 ## Configuration
 
-Create `local.auto.pkrvars.hcl` with the following contents:
-```hcl
-proxmox_host     = "0.0.0.0:8006"
-proxmox_username = "change me"
-proxmox_password = "change me"
-```
+Packer logs in with the `terraform@pve` API token that OpenTofu uses
+([metal/README.md](../README.md#proxmox-authentication)). Put it in `.env` at
+the repository root as `TF_VAR_proxmox_api_token` (see
+[.env.example](../../.env.example)). `just create-vm-template` splits it into
+`PKR_VAR_proxmox_username` and `PKR_VAR_proxmox_token`. The host defaults to
+`pve.lan.qidux.com:8006`.
 
 ## Execution
 
-To build the template, make sure all Packer providers are installed, then run
-the build:
+From the repository root:
 
 ```shell
-packer init .
-packer build .
+just create-vm-template
 ```
+
+The whole procedure, including using the new template, is in the runbook
+[Proxmox: build a VM template](../../docs/runbooks/proxmox-build-vm-template.md).
 
 ## Packer HTTP Server Connection
 

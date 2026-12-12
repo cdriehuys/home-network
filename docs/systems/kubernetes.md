@@ -56,6 +56,7 @@ per instance:
 | Ingress domain | `proxy2.lan.qidux.com` | `proof.lan.qidux.com` | `ingress_domain` |
 | Apps the root Application syncs | all `apps/*.yaml` | `homepage.yaml` | `apps_include` |
 | Private apps | yes | none | `private_apps_repo` |
+| VM template | `debian-12.7.0-amd64-netinst-2025-10-28T21-12-48` | the same | `vm_template` |
 | Kubeconfig | `platform/.kubeconfig` | `platform/.kubeconfig.proof` | the workspace name |
 | State | `<stack>/terraform.tfstate` | `env:/proof/<stack>/terraform.tfstate` | the workspace name |
 
@@ -101,10 +102,33 @@ The live `k8s-server` was built before that and differs until the cutover
   `proxmox` is the only default ([Storage](#storage)).
   `--node-taint=CriticalAddonsOnly=true:NoExecute` keeps app pods on the
   agents. The live server doesn't have it yet.
-* **OS:** Debian 12 from the Packer template ([how VMs are built](./proxmox.md#how-vms-are-built)).
-  Ansible also installs `nfs-common` and node_exporter ([site.yml](../../metal/site.yml)).
+* **OS:** Debian 12 from the Packer template ([how VMs are built](./proxmox.md#how-vms-are-built)),
+  kept up to date as in [OS updates](#os-updates). Ansible also installs
+  `nfs-common` and node_exporter ([site.yml](../../metal/site.yml)).
 * **Live (2026-12-08):** all four nodes `Ready` on `v1.32.1+k3s1`, kernel
   6.1.0-40, containerd 1.7.23-k3s2. Built 2025-10-28.
+
+## OS updates
+
+* **Security updates:** unattended-upgrades installs Debian security
+  updates on every node daily. The Packer template installs it, and
+  [site.yml](../../metal/site.yml) turns it on
+  (`/etc/apt/apt.conf.d/20auto-upgrades`). It never reboots a node: Debian's
+  default `Automatic-Reboot` is `false`.
+* **Everything else, and reboots:** `just metal-os-update`
+  ([playbook](../../metal/os-update.yml)), monthly. It updates the agents,
+  then the server, one at a time: drain, `apt dist-upgrade`, reboot only if
+  `/var/run/reboot-required` exists, wait for `Ready`, uncordon. See
+  [Kubernetes: OS updates](../runbooks/k8s-os-update.md).
+* **A new template:** replace agents one at a time
+  ([Kubernetes: replace an agent](../runbooks/k8s-replace-agent.md)).
+  A new template for the server means a new cluster
+  ([ADR 0011](../decisions/0011-replace-dont-migrate-cluster.md)).
+* **k3s itself** isn't an apt package, so neither path touches it. Its
+  version is `k3s_version` (#13).
+* **Live (2026-12-12):** the live nodes were built before site.yml turned
+  unattended-upgrades on. Their last package upgrade was at build time,
+  2025-10-28 (checked on `k8s-agent-3`).
 
 ## Platform components
 
@@ -280,25 +304,26 @@ are manual. Epic #19 removes them; each one links its issue.
      when it's created and puts `.venv/bin` on `PATH`.
    * `provisioning/.vault_password`, for the k3s join token
      ([Join token](#join-token)). The devcontainer points Ansible at it.
-   * `.env` for OpenTofu: copy [`.env.example`](../../.env.example) and fill
-     in the B2 state key ("Homelab OpenTofu state B2 key") and the state
-     passphrase ("Homelab OpenTofu state passphrase") from the password
-     manager. `just` loads it; it's gitignored. See
+   * `.env` for OpenTofu and Packer: copy [`.env.example`](../../.env.example)
+     and fill in the B2 state key ("Homelab OpenTofu state B2 key") and the
+     state passphrase ("Homelab OpenTofu state passphrase") from the password
+     manager, and the `terraform@pve` token
+     ([metal/README.md](../../metal/README.md#proxmox-authentication)). `just` loads it; it's gitignored. See
      [Backblaze B2](./backblaze-b2.md#opentofu-state-bucket).
    * `argocd`, `kubectl`, `helm`, `just`, `jq`, `tofu` (the devcontainer has them)
-   * Variables: `proxmox_api_token` in `metal/local.auto.tfvars`
-     ([metal/README.md](../../metal/README.md#proxmox-authentication)).
-     `email`, `cloudflare_api_token`, `private_apps_repo` and
+   * Variables: `email`, `cloudflare_api_token`, `private_apps_repo` and
      `private_apps_ssh_key` ([Apps](#apps)) go in `platform/local.auto.tfvars`.
      The deploy key is a read-only deploy key on the private repository.
-     Both files are gitignored. State backends hold no variables. Without
-     the files, OpenTofu prompts for each value. On 2026-12-08 the platform
+     The file is gitignored. State backends hold no variables. Without
+     it, OpenTofu prompts for each value. On 2026-12-08 the platform
      file wasn't on the workstation. The live `cloudflare_api_token` is in
      the cluster, in secret `cloudflare-api-token-secret` in `cert-manager`.
    * `.env` comes first: the kubeconfig fetch and `just ssh` read
      `metal/` outputs from B2.
-3. `just create-vm-template`, if no template tagged `debian_12;template`
-   exists (#24).
+3. If the template `vm_template` names isn't on the host, build one and set
+   `vm_template` to its name
+   ([runbook](../runbooks/proxmox-build-vm-template.md)). Without it,
+   step 4's plan fails and lists the templates that exist.
 4. `just metal`: `metal-provision` (OpenTofu makes the VMs), then
    `metal-configure` (Ansible installs k3s), then `metal-fetch-kubeconfig`.
 5. **Kubeconfig handoff:** step 4 writes `platform/.kubeconfig` and points

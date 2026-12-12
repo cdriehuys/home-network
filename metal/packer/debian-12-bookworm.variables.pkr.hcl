@@ -13,16 +13,20 @@ variable "iso_checksum" {
 variable "proxmox_host" {
   type        = string
   description = "Hostname (and port) used to connect to Proxmox"
+  default     = "pve.lan.qidux.com:8006"
 }
 
+# `just create-vm-template` sets both from TF_VAR_proxmox_api_token in .env,
+# the terraform@pve token OpenTofu also uses.
 variable "proxmox_username" {
   type        = string
-  description = "Username for Proxmox authentication. May also be used for API token auth."
+  description = "API token ID, <user>@<realm>!<token name>."
 }
 
-variable "proxmox_password" {
+variable "proxmox_token" {
   type        = string
-  description = "Password for Proxmox authentication. Set to 'token' for API token auth."
+  description = "API token secret."
+  sensitive   = true
 }
 
 variable "proxmox_node" {

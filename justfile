@@ -16,6 +16,16 @@ default:
 # Create template for Proxmox VMs using Packer
 [group('metal')]
 create-vm-template:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    # Packer uses OpenTofu's terraform@pve token: "<user>@<realm>!<name>=<secret>".
+    token="${TF_VAR_proxmox_api_token:-}"
+    if [[ "${token}" != *!*=* ]]; then
+        echo "Set TF_VAR_proxmox_api_token in .env (see .env.example and docs/runbooks/proxmox-build-vm-template.md)." >&2
+        exit 1
+    fi
+    export PKR_VAR_proxmox_username="${token%%=*}"
+    export PKR_VAR_proxmox_token="${token#*=}"
     packer init ./metal/packer
     packer build ./metal/packer
 
@@ -52,6 +62,26 @@ metal-configure: && metal-fetch-kubeconfig
         --inventory ./inventory \
         {{ if workspace == "" { "" } else { "--limit k8s" } }} \
         site.yml
+
+# Update OS packages on the k3s nodes, one at a time, rebooting if needed
+[group('metal')]
+metal-os-update: _not-production
+    #!/usr/bin/env bash
+    set -euo pipefail
+    key_file="$(mktemp)"
+    function cleanup {
+        echo "Removing key file ${key_file}"
+        rm "${key_file}"
+    }
+    trap 'cleanup' EXIT
+
+    pushd ./metal
+    tofu output -raw provisioning_key_private > "${key_file}"
+
+    ansible-playbook \
+        --private-key "${key_file}" \
+        --inventory ./inventory \
+        os-update.yml
 
 # Fetch the Kubernetes config file
 [group('metal')]

@@ -24,9 +24,8 @@ locals {
   )
 }
 
-data "proxmox_virtual_environment_vms" "debian_templates" {
-  tags = ["debian_12", "template"]
-
+# Every template on the host. var.vm_template picks one by name.
+data "proxmox_virtual_environment_vms" "templates" {
   filter {
     name   = "template"
     values = [true]
@@ -39,11 +38,10 @@ data "proxmox_virtual_environment_vms" "debian_templates" {
 }
 
 locals {
-  debian_template_vms_by_name = {
-    for vm in data.proxmox_virtual_environment_vms.debian_templates.vms : vm.name => vm.vm_id
+  template_ids_by_name = {
+    for vm in data.proxmox_virtual_environment_vms.templates.vms : vm.name => vm.vm_id
   }
-  debian_template_names  = sort(keys(local.debian_template_vms_by_name))
-  debian_template_latest = local.debian_template_vms_by_name[local.debian_template_names[length(local.debian_template_names) - 1]]
+  template_vm_id = lookup(local.template_ids_by_name, var.vm_template, null)
 }
 
 resource "proxmox_virtual_environment_vm" "k8s" {
@@ -56,7 +54,7 @@ resource "proxmox_virtual_environment_vm" "k8s" {
   node_name = "pve"
 
   clone {
-    vm_id = local.debian_template_latest
+    vm_id = local.template_vm_id
   }
 
   cpu {
@@ -105,6 +103,18 @@ resource "proxmox_virtual_environment_vm" "k8s" {
       mapping = usb.value
     }
   }
+
+  lifecycle {
+    # A changed clone replaces the VM. Ignoring it means a new vm_template
+    # reaches only new VMs and ones replaced on purpose with
+    # `tofu apply -replace`, one at a time (docs/runbooks/k8s-replace-agent.md).
+    ignore_changes = [clone]
+
+    precondition {
+      condition     = local.template_vm_id != null
+      error_message = "No template named \"${var.vm_template}\" on the host. Build one with `just create-vm-template` and set vm_template to its name. Templates found: ${jsonencode(sort(keys(local.template_ids_by_name)))}."
+    }
+  }
 }
 
 output "vms" {
@@ -113,4 +123,9 @@ output "vms" {
     for name, vm in proxmox_virtual_environment_vm.k8s :
     name => [for ip in vm.ipv4_addresses : ip if length(ip) > 0 ? startswith(ip[0], "192.168.") : false][0][0]
   }
+}
+
+output "vm_template" {
+  description = "The template new VMs clone. Templates no instance names can be deleted."
+  value       = var.vm_template
 }

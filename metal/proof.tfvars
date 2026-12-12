@@ -8,6 +8,8 @@ vm_name_prefix = "proof"
 first_ip    = 9
 agent_count = 1
 
+vm_template = "debian-12.7.0-amd64-netinst-2025-10-28T21-12-48"
+
 server_memory = 2048
 agent_memory  = 4096
 

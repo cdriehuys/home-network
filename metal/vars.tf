@@ -1,6 +1,6 @@
 variable "proxmox_api_token" {
   type        = string
-  description = "API token for authentication with proxmox."
+  description = "terraform@pve API token, <id>=<secret>. Set as TF_VAR_proxmox_api_token in .env."
 }
 
 variable "network_cidr" {
@@ -34,6 +34,12 @@ variable "first_ip" {
   type        = number
   description = "Host number in network_cidr of the server. Agents follow it. Must be free and outside the DHCP range."
   default     = 5
+}
+
+variable "vm_template" {
+  type        = string
+  description = "Name of the Packer template new VMs clone. Changing it doesn't touch existing VMs: see docs/runbooks/k8s-replace-agent.md."
+  default     = "debian-12.7.0-amd64-netinst-2025-10-28T21-12-48"
 }
 
 variable "agent_count" {
