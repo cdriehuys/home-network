@@ -15,6 +15,10 @@
 	// Use 'postCreateCommand' to run commands after the container is created.
 	"postCreateCommand": "uv sync && ansible-galaxy install -r requirements.yml",
 
+	"features": {
+		"ghcr.io/devcontainers/features/github-cli:1": {}
+	},
+
 	// Configure tool-specific properties.
 	"customizations": {
 		"vscode": {
