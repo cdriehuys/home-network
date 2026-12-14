@@ -12,9 +12,9 @@ READMEs next to the code; this page links to them.
   Argo CD is at <https://argocd.proxy2.lan.qidux.com>.
 * **Diagnostics:** `just k8s-report` collects the live facts on this page in
   one read-only run ([script](../../scripts/k8s-cluster-report.sh)), including
-  certificate expiry. Over SSH it adds the server's datastore size and
-  compaction lag ([script](../../scripts/k3s-datastore-report.sh)); for an
-  instance without an SSH key in OpenTofu, run that script by hand. It lists
+  certificate expiry, and the server's datastore size and compaction lag,
+  which it reads in the server VM through the Proxmox guest agent
+  ([script](../../scripts/k3s-datastore-report.sh)). It lists
   secret names but not their contents. Don't commit the output.
 * **Code:** three layers. `metal/` and `platform/` are OpenTofu stacks with
   state in B2 ([ADR 0010](../decisions/0010-opentofu-state-in-b2.md)), one
@@ -99,8 +99,8 @@ The live `k8s-server` was built before that and differs until the cutover
   the `k3s.orchestration` collection ([k3s-ansible](https://github.com/k3s-io/k3s-ansible))
   1.3.0, pinned in [requirements.yml](../../requirements.yml). The live
   cluster runs `v1.32.1+k3s1` until the cutover (#27).
-* **Certificate renewal:** a weekly timer on each node restarts k3s when its
-  client certificate expires within 60 days, so k3s renews it
+* **Certificate renewal:** a weekly timer on each node restarts k3s when any
+  of its certificates (CAs aside) expires within 60 days, so k3s renews them
   ([ADR 0015](../decisions/0015-renew-k3s-certificates-by-restart.md),
   [role](../../metal/roles/k3s-cert-renew/)). The live cluster doesn't have
   it until the cutover (#27).
@@ -502,12 +502,20 @@ restart the server with the new token before step 2, it won't start.
   [Kubernetes: kubectl gets Unauthorized](../runbooks/k8s-unauthorized.md).
   The live certificates expire 2027-12-07. On clusters built from `metal/`,
   a weekly timer renews them ([Topology](#topology)).
-* **The SQLite datastore grew to 15.7 GB.** k3s keeps its state in
-  `/var/lib/rancher/k3s/server/db/state.db`. On 2026-12-07 kine's compaction
-  was 5.6 million revisions behind (about 76 days of writes). The restart
-  spent about an hour compacting before the API came up, and the file
-  doesn't shrink without a `VACUUM` while k3s is stopped. Why compaction fell
-  behind is unknown.
+* **kine's compaction can stop without an error.** k3s keeps its state in
+  `/var/lib/rancher/k3s/server/db/state.db`. Healthy, kine compacts every 5
+  minutes, logs a `COMPACT` line for each pass (`journalctl -u k3s`), and
+  stays about 1,000 revisions behind, which it keeps on purpose. On the live
+  cluster it stopped for about 76 days before 2026-12-07: no `COMPACT` lines,
+  a lag of 5.6 million revisions, a 15.7 GB file and slow queries. Why it
+  stopped is unknown; the journal from then is gone. A restart starts it
+  again, but first works through the backlog, which took an hour. `just
+  k8s-report` shows the lag.
+* **The datastore file doesn't shrink by itself.** Compaction frees pages
+  inside `state.db`, and only a `VACUUM` with k3s stopped gives them back.
+  It takes under a second, because it copies only the live rows (about
+  2,000, 14 MB):
+  [Kubernetes: shrink the datastore](../runbooks/k8s-vacuum-datastore.md).
 * **The server runs workloads.** That's why it has 4 GB of RAM: with 2 GB,
   k3s ran out of memory on restart.
 * **cilium-operator has restarted about 6,500 times,** likely from losing its
