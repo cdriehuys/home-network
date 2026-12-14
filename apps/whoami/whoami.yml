@@ -44,8 +44,9 @@ metadata:
   name: whoami-ingress
 spec:
   rules:
+    # The same app on both domains until the proxy2 cluster is replaced (#27).
     - host: whoami.proxy2.lan.qidux.com
-      http:
+      http: &http
         paths:
           - path: /
             pathType: Prefix
@@ -54,7 +55,10 @@ spec:
                 name: whoami
                 port:
                   name: web
+    - host: whoami.apps.lan.qidux.com
+      http: *http
   tls:
     - hosts:
         - whoami.proxy2.lan.qidux.com
+        - whoami.apps.lan.qidux.com
       secretName: whoami-ingress-cert

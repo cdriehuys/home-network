@@ -1,4 +1,5 @@
-{{- $domain := required "ingressDomain is required" .Values.ingressDomain }}
+{{- $domains := .Values.domains }}
+{{- if not $domains }}{{ fail "domains is required" }}{{ end }}
 apiVersion: cert-manager.io/v1
 kind: Certificate
 metadata:
@@ -17,8 +18,10 @@ spec:
       reflector.v1.k8s.emberstack.com/reflection-auto-enabled: "true"
       reflector.v1.k8s.emberstack.com/reflection-auto-namespaces: argocd
   dnsNames:
-    - {{ $domain | quote }}
-    - {{ printf "*.%s" $domain | quote }}
+    {{- range $domains }}
+    - {{ . | quote }}
+    - {{ printf "*.%s" . | quote }}
+    {{- end }}
   issuerRef:
     name: {{ .Values.certIssuer }}
     kind: ClusterIssuer

@@ -5,14 +5,19 @@ homepage:
   ingress:
     main:
       enabled: true
+      # The same page on both domains until the proxy2 cluster is replaced
+      # (#27). The links below stay on proxy2 until then.
       hosts:
         - host: &host proxy2.lan.qidux.com
-          paths:
+          paths: &paths
             - path: /
               pathType: Prefix
+        - host: &apps_host apps.lan.qidux.com
+          paths: *paths
       tls:
         - hosts:
             - *host
+            - *apps_host
           secretName: lan-wildcard-tls
 
   config:

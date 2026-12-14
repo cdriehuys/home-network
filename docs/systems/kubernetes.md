@@ -9,7 +9,9 @@ READMEs next to the code; this page links to them.
 * **API:** `https://192.168.1.5:6443` (the server VM). Kubeconfig:
   `platform/.kubeconfig`, see [Kubeconfig](#kubeconfig).
 * **Ingress:** `*.proxy2.lan.qidux.com`, TLS from one wildcard certificate.
-  Argo CD is at <https://argocd.proxy2.lan.qidux.com>.
+  Argo CD is at <https://argocd.proxy2.lan.qidux.com>. Apps also answer on
+  `<app>.apps.lan.qidux.com`, the name every [instance](#instances) uses,
+  but this cluster's certificate doesn't cover it.
 * **Diagnostics:** `just k8s-report` collects the live facts on this page in
   one read-only run ([script](../../scripts/k8s-cluster-report.sh)), including
   certificate expiry, and the server's datastore size and compaction lag,
@@ -29,52 +31,76 @@ READMEs next to the code; this page links to them.
 | Platform | [`platform/`](../../platform/) | Cilium, Argo CD and its root Application, cert-manager, reflector, Proxmox CSI, SMB CSI driver, NFS volumes | B2 `platform/terraform.tfstate` |
 | Apps | [`apps/`](../../apps/) | One Argo CD Application per app (`apps/<name>.yaml`) and the app's manifests (`apps/<name>/`) | git, synced by Argo CD |
 
-The current production cluster's `metal`, `platform` and Argo CD
-Application state is in Terraform Cloud, and nothing runs against it. It has
-no root Application: its Applications were made by an `apps/` Terraform
-stack, and each one syncs `apps/<name>/` from `HEAD`. So a change inside an
-app's directory reaches it, and new or changed `apps/<name>.yaml` files don't. Their default workspaces in B2
-are empty: the replacement cluster is built into them instead of the state
-being moved ([ADR 0011](../decisions/0011-replace-dont-migrate-cluster.md)).
-So `just metal` and `just platform` refuse to run without `TF_WORKSPACE`.
+The cluster on this page (`k8s-*`, .5–.8, `proxy2`) predates
+[instances](#instances). Its `metal`, `platform` and Argo CD Application
+state is in Terraform Cloud, and nothing runs against it: it's replaced by
+an instance, not moved ([ADR 0011](../decisions/0011-replace-dont-migrate-cluster.md), #27).
+It has no root Application: its Applications were made by an `apps/`
+Terraform stack, and each one syncs `apps/<name>/` from `HEAD`. So a change
+inside an app's directory reaches it, and new or changed `apps/<name>.yaml`
+files don't. Recipes run with `TF_WORKSPACE` unset use its kubeconfig,
+`platform/.kubeconfig`; `just metal` and `just platform` refuse to.
 
 ## Instances
 
-One code base makes more than one cluster: each instance is an OpenTofu
-workspace of `metal/` and `platform/`, picked with `TF_WORKSPACE`.
-Production is the `default` workspace and uses the variable defaults. Any
-other instance has `<workspace>.tfvars` in both stacks, which the `justfile`
-passes. `proof` is the one committed so far, a throwaway for testing
-([runbook](../runbooks/k8s-throwaway-instance.md)).
+One code base makes more than one cluster. Each instance has a pet name, one
+short lowercase word such as `otter`, and is the OpenTofu workspace of that
+name in `metal/` and `platform/`, picked with `TF_WORKSPACE`
+([ADR 0016](../decisions/0016-pet-named-instances-stable-apps-domain.md)).
+Its settings are in `metal/<pet>.tfvars` and `platform/<pet>.tfvars`, which
+the `justfile` passes. `just new-instance` picks a free name and IP block and
+writes both ([script](../../scripts/new-instance.py)). The `default`
+workspaces aren't used: the `justfile` and both stacks refuse them.
 
 Instances share the Proxmox host, the LAN and the DNS Pis, so these differ
 per instance:
 
-| What | Production | `proof` | Set by |
-|------|------------|---------|--------|
-| VM names | `k8s-server`, `k8s-agent-N` | `proof-server`, `proof-agent-1` | `vm_name_prefix` |
-| IPs | .5–.8 | .9–.10 | `first_ip`, `agent_count` |
-| Proxmox CSI role, user, token | `CSI`, `kubernetes-csi@pve`, `csi` | `CSI-proof`, `kubernetes-csi-proof@pve`, `csi-proof` | the workspace name ([csi.tf](../../metal/csi.tf)) |
-| Z-Wave USB mapping | `zwave`, on `k8s-agent-1` | none | `zwave_vm` (metal), `zwave_node` (platform) |
-| Ingress domain | `proxy2.lan.qidux.com` | `proof.lan.qidux.com` | `ingress_domain` |
+| What | Value for instance `otter` | Set by |
+|------|----------------------------|--------|
+| VM names | `otter-server`, `otter-agent-N` | the workspace name |
+| IPs | block A (.16–.23) or B (.24–.31): the server first, agents after it | `first_ip` (16 or 24), `agent_count` (1–7) |
+| Proxmox CSI role, user, token | `CSI-otter`, `kubernetes-csi-otter@pve`, `csi-otter` | the workspace name ([csi.tf](../../metal/csi.tf)) |
+| Z-Wave USB mapping | `zwave-otter`, on `otter-agent-<zwave_agent>`, live instance only | `zwave_agent` (0 for none) |
+| Own domain | `otter.lan.qidux.com`; Argo CD at `argocd.otter.lan.qidux.com` | the workspace name |
+| Kubeconfig | `platform/.kubeconfig.otter` | the workspace name |
+| State | `env:/otter/<stack>/terraform.tfstate` | the workspace name |
+
+And these mark the live instance:
+
+| What | Live instance | Others (`just new-instance` default) | Set by |
+|------|---------------|--------------------------------------|--------|
 | Apps the root Application syncs | all `apps/*.yaml` | `homepage.yaml` | `apps_include` |
 | Private apps | yes | none | `private_apps_repo` |
-| VM template | `debian-13.8.0-amd64-netinst-2026-12-12T18-27-23` | the same | `vm_template` |
-| Kubeconfig | `platform/.kubeconfig` | `platform/.kubeconfig.proof` | the workspace name |
-| State | `<stack>/terraform.tfstate` | `env:/proof/<stack>/terraform.tfstate` | the workspace name |
+| Z-Wave stick | `zwave_agent = 1` | `0` | `zwave_agent` |
+| `apps.lan.qidux.com` in DNS | points at its node IPs | no | [dns.yml](../../provisioning/group_vars/dns/dns.yml) |
 
-* `platform/` reads metal's outputs from the same workspace.
-* An ingress domain resolves only once it has an `unbound_static_routes`
-  entry with the instance's node IPs
+* Every instance serves apps at `<app>.apps.lan.qidux.com`. Its wildcard
+  certificate covers `apps.lan.qidux.com` and its own domain, each with
+  `*.`. Each instance's set of names differs, so rebuilding one doesn't
+  count against another's Let's Encrypt duplicate-certificate limit (5 per
+  week). `cert_issuer` is `letsencrypt-production` by default.
+* `platform/` reads metal's outputs from the same workspace, including the
+  Z-Wave node, so the two stacks can't disagree on it.
+* A domain resolves only once it has an `unbound_static_routes` entry with
+  the instance's node IPs
   ([dns.yml](../../provisioning/group_vars/dns/dns.yml)). A redirect zone
-  hides any LAN host with the same name.
-* Each instance gets its own wildcard certificate from `cert_issuer`,
-  `letsencrypt-production` by default. The names differ per instance, so
-  rebuilding one instance doesn't count against another's duplicate-certificate
-  limit (5 per week).
-* For another instance, the `k8s-*`, `ha-check-config` and
-  `reset-initial-argocd-password` recipes use that instance's kubeconfig, and
-  `metal-configure` limits Ansible to the k3s VMs.
+  hides any LAN host with the same name, so check that no LAN host has the
+  pet's name (`just new-instance` prints the check and the entry).
+* `metal-configure` limits Ansible to the instance's VMs.
+
+### Make an instance live
+
+DNS decides which instance users reach. To switch, while the other instance
+still runs:
+
+1. On the new instance, set `apps_include = "*.yaml"`, remove the
+   `private_apps_repo = ""` line, and apply `platform`. Move app data and
+   the Z-Wave stick as in #27. The private apps' NFS share,
+   `/mnt/Primary/applications`, allows only listed hosts: add the new
+   instance's IP block on the NAS first ([TrueNAS](./truenas.md)).
+2. Point the `apps` entry in `unbound_static_routes` at the new instance's
+   node IPs and run [dns.yml](../../provisioning/dns.yml). Clients cache the
+   answer for 30 seconds.
 
 ## Topology
 
@@ -336,41 +362,50 @@ are manual. Epic #19 removes them; each one links its issue.
      the cluster, in secret `cloudflare-api-token-secret` in `cert-manager`.
    * `.env` comes first: the kubeconfig fetch and `just ssh` read
      `metal/` outputs from B2.
-3. If the template `vm_template` names isn't on the host, build one and set
+3. **Instance:** `just new-instance` picks a name and IP block and writes
+   the tfvars ([Instances](#instances)). For the instance that goes live,
+   edit them as its comments say. Then `export TF_WORKSPACE=<pet>` for every
+   step below.
+4. If the template `vm_template` names isn't on the host, build one and set
    `vm_template` to its name
    ([runbook](../runbooks/proxmox-build-vm-template.md)). Without it,
-   step 4's plan fails and lists the templates that exist.
-4. `just metal`: `metal-provision` (OpenTofu makes the VMs), then
+   step 5's plan fails and lists the templates that exist.
+5. `just metal`: `metal-provision` (OpenTofu makes the VMs), then
    `metal-configure` (Ansible installs k3s), then `metal-fetch-kubeconfig`.
-5. **Kubeconfig handoff:** step 4 writes `platform/.kubeconfig` and points
-   it at the server IP. `platform/` reads that file directly.
+   The first `tofu init` in a new workspace may ask to create it. If it fails
+   because the workspace doesn't exist, run
+   `env -u TF_WORKSPACE just tofu metal workspace new <pet>` (and the same for
+   `platform` before step 9), then run again.
+6. **Kubeconfig handoff:** step 5 writes `platform/.kubeconfig.<pet>` and
+   points it at the server IP. `platform/` reads that file directly.
    Everything else uses your default kubeconfig, so for `kubectl` and the
-   steps below run `export KUBECONFIG=$PWD/platform/.kubeconfig`. Check the
-   fetch really ran (see [Quirks](#quirks)).
-6. **Sealing keys:** restore them now, before step 8 starts the controller,
+   steps below run `export KUBECONFIG=$PWD/platform/.kubeconfig.<pet>`. Check
+   the fetch really ran (see [Quirks](#quirks)).
+7. **Sealing keys:** restore them now, before step 9 starts the controller,
    so it uses the old keys and existing SealedSecrets decrypt. See
    [Sealing keys](#sealing-keys).
-7. **App data:** give each app its kept disk now, before step 8 lets Argo CD
+8. **App data:** give each app its kept disk now, before step 9 lets Argo CD
    create the PVCs, with
    [Kubernetes: attach a kept volume](../runbooks/k8s-attach-kept-volume.md).
    Each PV then waits for its PVC. A PVC that Argo CD creates first gets a
    new empty disk. When the host's disks are lost too, restore them from the
    nightly backup first
    ([restore a volume](../runbooks/k8s-restore-volume-from-backup.md)).
-8. **`just platform`** (one pass; #26 confirms it for production). Its last
+9. **`just platform`** (one pass; #26 confirms it). Its last
    step installs the root Application and the private apps' Application, and
    Argo CD then syncs every app. Wait for `kubectl get certificate -n default lan-wildcard` to
    show `Ready`, and for `kubectl -n argocd get applications` to show every
    app `Synced` and `Healthy`.
-9. **DNS:** make `*.proxy2.lan.qidux.com` and `proxy2.lan.qidux.com` resolve
-   to all four node IPs (192.168.1.5–.8). servicelb answers on each.
-   The records are `unbound_static_routes` in
-   [provisioning/group_vars/dns/dns.yml](../../provisioning/group_vars/dns/dns.yml),
-   which the [unbound role](../../provisioning/roles/unbound/tasks/main.yml)
-   writes into unbound on the Pis. Same IPs on a rebuild means no change;
-   new IPs mean editing that file and re-running [dns.yml](../../provisioning/dns.yml).
-10. **`just reset-initial-argocd-password`:** asks for a new admin password,
-    then deletes the initial secret. Needs DNS from step 9.
+10. **DNS:** make `<pet>.lan.qidux.com` and `*.<pet>.lan.qidux.com` resolve
+    to every node IP of the instance; servicelb answers on each. For the live
+    instance, point `apps` at the same IPs ([Make an instance live](#make-an-instance-live)).
+    The records are `unbound_static_routes` in
+    [provisioning/group_vars/dns/dns.yml](../../provisioning/group_vars/dns/dns.yml),
+    which the [unbound role](../../provisioning/roles/unbound/tasks/main.yml)
+    writes into unbound on the Pis. Run [dns.yml](../../provisioning/dns.yml)
+    after editing it.
+11. **`just reset-initial-argocd-password`:** asks for a new admin password,
+    then deletes the initial secret. Needs DNS from step 10.
 
 ## Sealing keys
 
@@ -414,8 +449,8 @@ only at startup. It seals new secrets with the newest key.
 
 ## Kubeconfig
 
-* `platform/.kubeconfig` (`.kubeconfig.<workspace>` for other
-  [instances](#instances)) is the k3s admin config (`/etc/rancher/k3s/k3s.yaml`)
+* `platform/.kubeconfig.<pet>` for each [instance](#instances), and
+  `platform/.kubeconfig` for the cluster from before them, is the k3s admin config (`/etc/rancher/k3s/k3s.yaml`)
   with `127.0.0.1` replaced by the server IP
   ([download-kubeconfig.yml](../../metal/download-kubeconfig.yml)). It's in
   `.gitignore`.
@@ -423,7 +458,7 @@ only at startup. It seals new secrets with the newest key.
   gets `Unauthorized`.
 * Its client certificate lasts one year. See the certificate quirk below.
 * The fetch writes it world-readable even though the playbook asks for
-  `600`, so run `chmod 600 platform/.kubeconfig` after fetching.
+  `600`, so run `chmod 600` on it after fetching.
 
 ## Join token
 

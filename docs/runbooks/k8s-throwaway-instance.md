@@ -1,47 +1,50 @@
 # Kubernetes: bring up and tear down a throwaway instance
 
 **When:** to test changes to `metal/` or `platform/` on a cluster next to
-production, without touching production. The `proof` instance is the one with
-committed tfvars. See [Instances](../systems/kubernetes.md#instances) for how
-names, IPs, state and kubeconfigs stay apart.
+the live one, without touching it. The same steps bring up an instance that
+will go live; it then skips the tear-down. See
+[Instances](../systems/kubernetes.md#instances) for how names, IPs, state and
+kubeconfigs stay apart. The examples use the name `otter`.
 
 ## Before you start
 
 * `.env` is filled in
   ([Bootstrap from zero](../systems/kubernetes.md#bootstrap-from-zero), step 2).
-* The IPs in `metal/<instance>.tfvars` (`first_ip` and the agents after it)
-  are free and outside the DHCP range: no ping or ARP reply, and not in the
-  router's leases.
-* No LAN host has the instance's name: `dig <instance>.lan.qidux.com @ns1.lan.qidux.com`
+* `just new-instance --agents 1` has written `metal/otter.tfvars` and
+  `platform/otter.tfvars`, with a free name and IP block. It runs only
+  homepage and has no Z-Wave stick.
+* The IP block it printed is free and outside the DHCP range: no ping or ARP
+  reply, and not in the router's leases.
+* No LAN host has the instance's name: `dig otter.lan.qidux.com @ns1.lan.qidux.com`
   returns nothing. The DNS redirect zone in step 4 would hide it.
-* The host has RAM for the VMs: 8 GB for `proof`. Check the free RAM with
-  `just pve-report` ([capacity](../systems/proxmox.md#capacity)), and stop
-  Plex if it isn't enough.
+* The host has RAM for the VMs: 6 GB for a server and one agent. Check the
+  free RAM with `just pve-report` ([capacity](../systems/proxmox.md#capacity)),
+  and stop Plex if it isn't enough.
 * Every command below runs with `TF_WORKSPACE` set. Export it once:
-  `export TF_WORKSPACE=proof`.
+  `export TF_WORKSPACE=otter`.
 
 ## Steps
 
 1. `just metal`. The first `tofu init` in a new workspace may ask to create
    it. If it fails because the workspace doesn't exist, create it with
-   `env -u TF_WORKSPACE just tofu metal workspace new proof` and run again.
-   This writes the instance's kubeconfig to `platform/.kubeconfig.proof`.
+   `env -u TF_WORKSPACE just tofu metal workspace new otter` and run again.
+   This writes the instance's kubeconfig to `platform/.kubeconfig.otter`.
 2. `just platform`, in one pass. Create the platform workspace the same way
    as in step 1, if needed. Its root Argo CD Application syncs only the apps
-   in `apps_include` (`homepage` for `proof`). To test Applications in a
+   in `apps_include` (`homepage`, as `just new-instance` writes it). To test Applications in a
    branch that isn't merged, push it and run
    `TF_VAR_apps_revision=<branch> just platform`.
-3. Point `kubectl` at the instance: `export KUBECONFIG=$PWD/platform/.kubeconfig.proof`.
-4. DNS: add an entry to `unbound_static_routes` in
-   [provisioning/group_vars/dns/dns.yml](../../provisioning/group_vars/dns/dns.yml)
-   with the instance's node IPs, and don't commit it:
+3. Point `kubectl` at the instance: `export KUBECONFIG=$PWD/platform/.kubeconfig.otter`.
+4. DNS: add the entry `just new-instance` printed to `unbound_static_routes` in
+   [provisioning/group_vars/dns/dns.yml](../../provisioning/group_vars/dns/dns.yml),
+   with the instance's node IPs. Don't commit it for a throwaway:
 
    ```yaml
-   proof:
-     hostname: proof.lan.qidux.com
+   otter:
+     hostname: otter.lan.qidux.com
      ips:
-       - "192.168.1.9"
-       - "192.168.1.10"
+       - "192.168.1.16"
+       - "192.168.1.17"
    ```
 
    Then run `ansible-playbook provisioning/dns.yml` from `provisioning/`.
@@ -56,7 +59,7 @@ names, IPs, state and kubeconfigs stay apart.
 * `helm -n cert-manager status certificates`: `deployed`.
 * `kubectl get clusterissuer`: both `Ready`.
 * `kubectl get certificate -n default lan-wildcard`: `Ready`.
-* `curl -sS -o /dev/null -w '%{http_code}\n' https://argocd.proof.lan.qidux.com`
+* `curl -sS -o /dev/null -w '%{http_code}\n' https://argocd.otter.lan.qidux.com`
   answers `200`, **without** `-k`. If it fails with a self-signed certificate,
   check that `kubectl -n argocd get secret lan-wildcard-tls` has data; if
   not, restart reflector (see the [quirk](../systems/kubernetes.md#quirks)).
@@ -66,7 +69,7 @@ names, IPs, state and kubeconfigs stay apart.
   kubectl apply -f - <<'EOF'
   apiVersion: v1
   kind: PersistentVolumeClaim
-  metadata: {name: proof-pvc}
+  metadata: {name: test-pvc}
   spec:
     accessModes: [ReadWriteOnce]
     storageClassName: proxmox
@@ -74,37 +77,37 @@ names, IPs, state and kubeconfigs stay apart.
   ---
   apiVersion: v1
   kind: Pod
-  metadata: {name: proof-pvc}
+  metadata: {name: test-pvc}
   spec:
     containers:
       - {name: c, image: busybox, command: [sleep, "3600"], volumeMounts: [{name: v, mountPath: /data}]}
     volumes:
-      - {name: v, persistentVolumeClaim: {claimName: proof-pvc}}
+      - {name: v, persistentVolumeClaim: {claimName: test-pvc}}
   EOF
-  kubectl get pvc proof-pvc
+  kubectl get pvc test-pvc
   ```
 
 ## Tear down
 
 Do every step: the instance shares the Proxmox host, B2 and the DNS Pis with
-production.
+the live instance.
 
 1. Delete the apps while Argo CD still runs:
    `kubectl -n argocd delete application root`, then
    `kubectl -n argocd delete application --all`. Each app's finalizer
    needs Argo CD to delete its workloads. After `destroy` removes Argo CD,
    nothing clears the finalizer and the `argocd` namespace hangs.
-2. `kubectl delete pod/proof-pvc pvc/proof-pvc`, then
+2. `kubectl delete pod/test-pvc pvc/test-pvc`, then
    `just k8s-prune-volumes --delete`. The class is `Retain`, and the
    `vm-9999-pvc-*` disk isn't part of any VM, so destroying the VMs leaves it.
-3. `just tofu platform destroy -var-file=proof.tfvars`, then
-   `just tofu metal destroy -var-file=proof.tfvars`.
+3. `just tofu platform destroy -var-file=otter.tfvars`, then
+   `just tofu metal destroy -var-file=otter.tfvars`.
 4. Remove the DNS entry from `dns.yml`. The role doesn't delete files for
    removed routes, so delete it on both Pis too. The Pis take the `ansible`
    user, as in `provisioning/dns.yml`:
 
    ```shell
-   ansible dns -i provisioning/inventory.yml -u ansible -b -m file -a 'path=/etc/unbound/unbound.conf.d/proof.conf state=absent'
+   ansible dns -i provisioning/inventory.yml -u ansible -b -m file -a 'path=/etc/unbound/unbound.conf.d/otter.conf state=absent'
    ansible dns -i provisioning/inventory.yml -u ansible -b -m service -a 'name=unbound state=restarted'
    ```
 
@@ -112,14 +115,14 @@ production.
 
    ```shell
    unset TF_WORKSPACE
-   just tofu platform workspace delete proof
-   just tofu metal workspace delete proof
-   rm platform/.kubeconfig.proof
+   just tofu platform workspace delete otter
+   just tofu metal workspace delete otter
+   rm platform/.kubeconfig.otter metal/otter.tfvars platform/otter.tfvars
    ```
 
-6. Check on the host that nothing is left: no `proof-*` VMs (`qm list`), no
-   `vm-9999-pvc-*` disk with no PV (`just k8s-prune-volumes` with production's
-   kubeconfig), and no `CSI-proof` role, `kubernetes-csi-proof@pve` user or
+6. Check on the host that nothing is left: no `otter-*` VMs (`qm list`), no
+   `vm-9999-pvc-*` disk with no PV (`just k8s-prune-volumes` with the live
+   instance's kubeconfig), and no `CSI-otter` role, `kubernetes-csi-otter@pve` user or
    token (`pveum role list`, `pveum user list`). Start Plex again if you
    stopped it.
 
@@ -128,7 +131,7 @@ production.
 * **The certificate stays not `Ready`:** `kubectl describe certificaterequest -n default`
   and `kubectl -n cert-manager logs deploy/cert-manager`. Let's Encrypt allows
   5 failed validations per name per hour. While you debug, set
-  `cert_issuer = "letsencrypt-staging"` in `platform/proof.tfvars` and apply.
+  `cert_issuer = "letsencrypt-staging"` in `platform/otter.tfvars` and apply.
   Set it back once issuance works: the staging certificate isn't trusted.
 * **`destroy` hangs on the `argocd` namespace:** an Application still has
   Argo CD's finalizer, and Argo CD is already gone, so nothing clears it
@@ -137,7 +140,8 @@ production.
   `kubectl -n argocd patch application <name> --type json -p '[{"op":"remove","path":"/metadata/finalizers"}]'`.
 * **`destroy` hangs on another namespace:** something has a finalizer. If the
   VMs are going away anyway, skip ahead: destroy `metal`, then delete the
-  platform workspace with `workspace delete -force proof`.
-* **Production changed:** stop. Check that `TF_WORKSPACE` was set for every
-  command. The justfile refuses `metal-provision` and `platform` without it,
-  but `just tofu` doesn't check.
+  platform workspace with `workspace delete -force otter`.
+* **Another instance changed:** stop. Check that `TF_WORKSPACE` named this
+  instance for every command. The justfile refuses `metal-provision` and
+  `platform` without it or without the instance's tfvars, but `just tofu`
+  doesn't check.

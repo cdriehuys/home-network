@@ -1,12 +1,14 @@
 # .env holds the B2 key and the OpenTofu state passphrase (see .env.example).
 set dotenv-load
 
-# The cluster instance is the OpenTofu workspace: unset for production,
-# TF_WORKSPACE=proof for the proof. See docs/systems/kubernetes.md#instances.
+# The cluster instance is the OpenTofu workspace, named after the instance:
+# TF_WORKSPACE=<pet>. See docs/systems/kubernetes.md#instances.
 workspace := env("TF_WORKSPACE", "")
 # The instance's <workspace>.tfvars, in the stack directory.
-var_file := if workspace == "" { "" } else { "-var-file=" + workspace + ".tfvars" }
+var_file := "-var-file=" + workspace + ".tfvars"
 # Written by metal-fetch-kubeconfig, read by platform/ and the k8s recipes.
+# Unset TF_WORKSPACE means the cluster from before instances had names, until
+# it's replaced (#27).
 kubeconfig := if workspace == "" { "platform/.kubeconfig" } else { "platform/.kubeconfig." + workspace }
 
 # Show available recipes
@@ -35,7 +37,7 @@ metal: metal-provision metal-configure
 
 # Provision Proxmox VMs
 [group('metal')]
-metal-provision: _not-production
+metal-provision: _instance
     #!/usr/bin/env bash
     set -euo pipefail
     pushd ./metal
@@ -44,7 +46,7 @@ metal-provision: _not-production
 
 # Configure VMs using Ansible
 [group('metal')]
-metal-configure: && metal-fetch-kubeconfig
+metal-configure: _instance && metal-fetch-kubeconfig
     #!/usr/bin/env bash
     key_file="$(mktemp)"
     function cleanup {
@@ -56,16 +58,17 @@ metal-configure: && metal-fetch-kubeconfig
     pushd ./metal
     tofu output -raw provisioning_key_private > "${key_file}"
 
-    # Other instances skip the node-exporter play on pve and the DNS Pis.
+    # Only the instance's VMs: not the node-exporter play on pve and the DNS
+    # Pis (#43).
     uv run ansible-playbook \
         --private-key "${key_file}" \
         --inventory ./inventory \
-        {{ if workspace == "" { "" } else { "--limit k8s" } }} \
+        --limit k8s \
         site.yml
 
 # Update OS packages on the k3s nodes, one at a time, rebooting if needed
 [group('metal')]
-metal-os-update: _not-production
+metal-os-update: _instance
     #!/usr/bin/env bash
     set -euo pipefail
     key_file="$(mktemp)"
@@ -173,7 +176,7 @@ give-me-the-private-key:
 
 # Provision the platform used to run applications
 [group('platform')]
-platform: _not-production metal-fetch-kubeconfig
+platform: _instance metal-fetch-kubeconfig
     #!/usr/bin/env bash
     set -euo pipefail
     pushd ./platform
@@ -285,15 +288,28 @@ tofu dir *args:
     shift
     tofu -chdir="{{ dir }}" "$@"
 
-# Until #49 moves production's state to B2, its state there is empty: an
-# apply would plan a second production cluster on the same names and IPs.
+# Every instance is a named workspace with its own tfvars (ADR 0016). The
+# cluster from before that has no state in B2, so nothing may run against the
+# default workspace.
 [private]
-_not-production:
+_instance:
     #!/usr/bin/env bash
-    if [[ -z "${TF_WORKSPACE:-}" ]]; then
-        echo "Refusing to run without TF_WORKSPACE: production's state isn't in B2 yet (#49)." >&2
+    ws="${TF_WORKSPACE:-}"
+    if [[ -z "${ws}" || "${ws}" = "default" ]]; then
+        echo "Set TF_WORKSPACE to the instance's name (just new-instance makes one)." >&2
         exit 1
     fi
+    for f in "metal/${ws}.tfvars" "platform/${ws}.tfvars"; do
+        if [[ ! -f "${f}" ]]; then
+            echo "No ${f}: is TF_WORKSPACE=${ws} right? just new-instance writes it." >&2
+            exit 1
+        fi
+    done
+
+# Pick a name and an IP block for a new cluster instance, and write its tfvars
+[group('metal')]
+new-instance *args:
+    uv run scripts/new-instance.py {{ args }}
 
 # Collect TrueNAS disk diagnostics into a report file (read-only)
 [group('nas')]

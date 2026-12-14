@@ -141,7 +141,7 @@ resource "kubernetes_labels" "proxmox_topology" {
   kind        = "Node"
   # Own field manager: kubernetes_labels removes labels its manager set that
   # aren't in its own list, so sharing the default ("Terraform") with
-  # zwave.tf would make each strip the other's labels on k8s-agent-1.
+  # zwave.tf would make each strip the other's labels on the Z-Wave node.
   field_manager = "terraform-proxmox-topology"
 
   metadata {

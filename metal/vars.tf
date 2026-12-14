@@ -9,10 +9,15 @@ variable "network_cidr" {
   default     = "192.168.1.0/24"
 }
 
-variable "zwave_vm" {
-  type        = string
-  description = "VM that gets the Z-Wave stick, or \"\" for none. Must match zwave_node in platform/."
-  default     = "k8s-agent-1"
+variable "zwave_agent" {
+  type        = number
+  description = "Number of the agent that gets the Z-Wave stick, or 0 for none. Only the live instance has it: see docs/systems/home-assistant.md."
+  default     = 0
+
+  validation {
+    condition     = var.zwave_agent >= 0 && var.zwave_agent <= var.agent_count
+    error_message = "zwave_agent must be 0 (none) or the number of an existing agent."
+  }
 }
 
 variable "state_passphrase" {
@@ -21,19 +26,17 @@ variable "state_passphrase" {
   sensitive   = true
 }
 
-# The defaults are production's values. Other instances set them in
-# <workspace>.tfvars, see docs/systems/kubernetes.md#instances.
-
-variable "vm_name_prefix" {
-  type        = string
-  description = "VMs are named <prefix>-server and <prefix>-agent-N. Unique per instance."
-  default     = "k8s"
-}
+# Each instance sets these in <workspace>.tfvars, which `just new-instance`
+# writes. See docs/systems/kubernetes.md#instances.
 
 variable "first_ip" {
   type        = number
-  description = "Host number in network_cidr of the server. Agents follow it. Must be free and outside the DHCP range."
-  default     = 5
+  description = "Host number in network_cidr of the server: the start of IP block A (16) or B (24). Agents follow it."
+
+  validation {
+    condition     = contains([16, 24], var.first_ip)
+    error_message = "first_ip must start an IP block: 16 (A, .16-.23) or 24 (B, .24-.31). See docs/systems/proxmox.md."
+  }
 }
 
 variable "vm_template" {
@@ -46,6 +49,11 @@ variable "agent_count" {
   type        = number
   description = "Number of agent VMs."
   default     = 3
+
+  validation {
+    condition     = var.agent_count >= 1 && var.agent_count <= 7
+    error_message = "agent_count must be 1-7: the server and the agents share an 8-address IP block."
+  }
 }
 
 variable "server_cpu" {

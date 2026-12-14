@@ -5,10 +5,9 @@
 # Creating users and ACLs needs Realm.AllocateUser and Permissions.Modify on
 # the Terraform role (metal/README.md#proxmox-authentication).
 
-# Role and user names are global on the host, so instances other than
-# production add their name.
+# Role and user names are global on the host, so each instance adds its name.
 locals {
-  csi_suffix = local.instance == "production" ? "" : "-${local.instance}"
+  csi_suffix = "-${local.instance}"
 }
 
 resource "proxmox_virtual_environment_role" "csi" {

@@ -3,8 +3,9 @@
 # Let's Encrypt account email.
 email: ""
 
-# The certificate covers <ingressDomain> and *.<ingressDomain>.
-ingressDomain: ""
+# The certificate covers <domain> and *.<domain> for each domain: the apps
+# domain and the instance's own.
+domains: []
 
 # ClusterIssuer for the wildcard certificate: letsencrypt-production or
 # letsencrypt-staging.

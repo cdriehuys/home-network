@@ -12,34 +12,32 @@ way: a new server means a new cluster
 * Every command below runs with the instance's `TF_WORKSPACE` and
   `KUBECONFIG` set, as in the
   [throwaway instance runbook](./k8s-throwaway-instance.md). The examples
-  use `proof`. For production, leave out `-var-file`.
-* The new template exists, and `vm_template` names it: the default in
-  [metal/vars.tf](../../metal/vars.tf) for production, or
-  `metal/<workspace>.tfvars`. Then
-  `just tofu metal plan -var-file=proof.tfvars` shows **no changes**:
-  existing VMs ignore the template.
-* The other nodes have room for the agent's pods. With only one agent, as in
-  `proof`, its apps are down until step 5.
-* Replacing the Z-Wave agent (`zwave_vm`) stops zwave-js until step 5.
+  use the instance `otter`.
+* The new template exists, and `vm_template` in `metal/otter.tfvars` names
+  it. Then `just tofu metal plan -var-file=otter.tfvars` shows
+  **no changes**: existing VMs ignore the template.
+* The other nodes have room for the agent's pods. With only one agent, its
+  apps are down until step 5.
+* Replacing the Z-Wave agent (`zwave_agent`) stops zwave-js until step 5.
 * The VM's disk is lost. Anything on a `proxmox` volume moves with its pod;
   anything else on the node is gone.
 
 ## Steps
 
 1. Drain the agent:
-   `kubectl drain proof-agent-1 --ignore-daemonsets --delete-emptydir-data`.
-2. Check that no app volume is still attached: `just pve-vm proof-agent-1`
+   `kubectl drain otter-agent-1 --ignore-daemonsets --delete-emptydir-data`.
+2. Check that no app volume is still attached: `just pve-vm otter-agent-1`
    lists only `scsi0` among its disks. A
    `vm-9999-pvc-*` disk there means a pod still uses it: find it with
-   `kubectl get pods -A -o wide | grep proof-agent-1`.
+   `kubectl get pods -A -o wide | grep otter-agent-1`.
 3. Delete the node, so the new VM can join with the same name. k3s refuses a
    node that comes back with a new node password:
-   `kubectl delete node proof-agent-1`.
+   `kubectl delete node otter-agent-1`.
 4. Replace the VM. The plan should show one to add and one to destroy:
 
    ```shell
-   just tofu metal apply -var-file=proof.tfvars \
-     -replace='proxmox_virtual_environment_vm.k8s["proof-agent-1"]'
+   just tofu metal apply -var-file=otter.tfvars \
+     -replace='proxmox_virtual_environment_vm.k8s["otter-agent-1"]'
    ```
 
 5. `just metal-configure` joins it to the cluster. It runs on every node and
@@ -52,9 +50,9 @@ way: a new server means a new cluster
 
 * `kubectl get nodes -o wide`: the agent is `Ready` and schedulable.
 * The agent was cloned from the new template: the `clone` block in
-  `just tofu metal state show 'proxmox_virtual_environment_vm.k8s["proof-agent-1"]'`
+  `just tofu metal state show 'proxmox_virtual_environment_vm.k8s["otter-agent-1"]'`
   has the template's ID (`just pve-vm <template name>`).
-* `kubectl get node proof-agent-1 --show-labels` includes
+* `kubectl get node otter-agent-1 --show-labels` includes
   `topology.kubernetes.io/zone=pve`.
 * Pods that were drained are `Running` again: `kubectl get pods -A | grep -v Running`.
 
@@ -64,9 +62,9 @@ way: a new server means a new cluster
   Something other than the template changed. Read the plan before going on.
 * **`apply` fails with "No template named …":** `vm_template` doesn't match
   a template on the host. The error lists the ones that exist.
-* **The agent doesn't join:** `just ssh proof-agent-1`, then
+* **The agent doesn't join:** `just ssh otter-agent-1`, then
   `journalctl -u k3s-agent`. "Node password rejected" means the old node
-  password is still in the cluster: `kubectl -n kube-system delete secret proof-agent-1.node-password.k3s`,
+  password is still in the cluster: `kubectl -n kube-system delete secret otter-agent-1.node-password.k3s`,
   then `sudo systemctl restart k3s-agent`.
 * **A pod with a `proxmox` volume stays in `ContainerCreating`:**
   `kubectl describe pod` shows the attach error. The disk should be detached

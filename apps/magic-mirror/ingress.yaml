@@ -6,8 +6,9 @@ metadata:
 
 spec:
   rules:
+    # The same app on both domains until the proxy2 cluster is replaced (#27).
     - host: &host magic-mirror.proxy2.lan.qidux.com
-      http:
+      http: &http
         paths:
           - path: /
             pathType: Prefix
@@ -16,8 +17,11 @@ spec:
                 name: magic-mirror
                 port:
                   name: http
+    - host: &apps_host magic-mirror.apps.lan.qidux.com
+      http: *http
 
   tls:
     - hosts:
         - *host
+        - *apps_host
       secretName: lan-wildcard-tls

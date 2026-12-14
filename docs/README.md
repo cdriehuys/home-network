@@ -31,7 +31,7 @@ Run these through `just` (`just --list`). All are read-only on the host they tar
 
 * `just nas-report`: one-shot TrueNAS disk diagnostics ([script](../scripts/truenas-disk-report.sh)).
 * `just pve-report`: one-shot Proxmox host facts for the [systems page](./systems/proxmox.md) ([script](../scripts/proxmox-host-report.sh)).
-* `just k8s-report`: one-shot k3s cluster facts for the [systems page](./systems/kubernetes.md) ([script](../scripts/k8s-cluster-report.sh)). Reads `platform/.kubeconfig`.
+* `just k8s-report`: one-shot k3s cluster facts for the [systems page](./systems/kubernetes.md) ([script](../scripts/k8s-cluster-report.sh)). Reads the kubeconfig of the instance in `TF_WORKSPACE`, or `platform/.kubeconfig` when it is unset.
 * `just k8s-prune-volumes [--delete]`: list Proxmox CSI volumes nothing uses, and optionally delete them ([script](../scripts/prune-pvc-disks.sh), [runbook](./runbooks/k8s-prune-unused-volumes.md)).
 * `just b2-state-bucket [--apply | --replace-key | --test-key]`: check the B2 bucket and key for OpenTofu state against the expected settings, or create or fix them, asking first ([script](../scripts/b2-state-bucket.py), [runbook](./runbooks/b2-create-state-bucket.md)).
 * `just nas-snapshot`: regenerate the [disk inventory](./inventory/truenas-disks.md) and check it against [drives.csv](./inventory/drives.csv).

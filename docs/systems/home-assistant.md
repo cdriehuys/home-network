@@ -79,10 +79,14 @@ The stick is a Silicon Labs CP2102N (`10c4:ea60`) on the
 [Proxmox host](./proxmox.md#hardware).
 
 * **Mapping:** [metal/main.tf](../../metal/main.tf) defines a Proxmox USB
-  resource mapping, `zwave`, by vendor and product ID. The VM gets it through
-  the `usb` block in [metal/vms.tf](../../metal/vms.tf).
-* **Which VM:** `zwave_vm` in [metal/vars.tf](../../metal/vars.tf). Only that
-  VM gets the mapping.
+  resource mapping, `zwave-<instance>`, by vendor and product ID, on the
+  instance that has the stick. The VM gets it through the `usb` block in
+  [metal/vms.tf](../../metal/vms.tf). The cluster from before instances has
+  its own mapping, `zwave`, on `k8s-agent-1`, made by its Terraform Cloud
+  state.
+* **Which VM:** `zwave_agent` in `metal/<instance>.tfvars`: the agent's
+  number, or 0 for none. Only the live instance sets it
+  ([Instances](./kubernetes.md#instances)).
 * **Privileges:** the `terraform@pve` token needs `Mapping.Audit`,
   `Mapping.Modify` and `Mapping.Use` ([metal/README](../../metal/README.md#proxmox-authentication)).
   Passing a raw host ID instead of a mapping needs `root@pam`.
@@ -96,8 +100,9 @@ The stick is a Silicon Labs CP2102N (`10c4:ea60`) on the
 
 ## Pinning
 
-* **Label:** `home-network/zwave-stick=true`, set on node `zwave_node` by
-  [platform/zwave.tf](../../platform/zwave.tf).
+* **Label:** `home-network/zwave-stick=true`, set by
+  [platform/zwave.tf](../../platform/zwave.tf) on the node metal gives the
+  stick (its `zwave_node` output).
 * **Pod:** the zwave-js Deployment has a `nodeSelector` on that label.
 * **Device:** a `hostPath` volume (`type: CharDevice`) at the stick's
   `/dev/serial/by-id/` path, mounted at `/dev/zwave`, which `settings.json`
@@ -109,10 +114,11 @@ expected. HA isn't pinned: its volume moves with its pod.
 
 ## Move the Z-Wave stick to another node
 
-Use this when retiring or rebuilding the stick's VM, or at the green-cluster
-cutover. `NEW` is the new node's name, for example `k8s-agent-2`. Run
-`kubectl` with `KUBECONFIG=platform/.kubeconfig`. There is about 15 minutes
-of Z-Wave downtime. Devices keep their own state, but HA can't control them.
+Use this when retiring or rebuilding the stick's VM, or when another
+instance goes live. `NEW` is the new node's name, for example
+`otter-agent-2`. Run `kubectl` with the instance's `KUBECONFIG` and
+`TF_WORKSPACE`. There is about 15 minutes of Z-Wave downtime. Devices keep
+their own state, but HA can't control them.
 
 1. **Stop Argo from undoing the steps.** Otherwise self-heal scales zwave-js
    back up:
@@ -122,12 +128,19 @@ of Z-Wave downtime. Devices keep their own state, but HA can't control them.
    kubectl -n home-assistant scale deploy/zwave-js --replicas=0
    ```
 
-2. **Move the passthrough and the label.** Set `zwave_vm` in
-   [metal/vars.tf](../../metal/vars.tf) and `zwave_node` in
-   [platform/zwave.tf](../../platform/zwave.tf) to `NEW`. Then run
+2. **Move the passthrough and the label.** Set `zwave_agent` in
+   `metal/<instance>.tfvars` to `NEW`'s number. Then run
    `just metal-provision` and `just platform`. In the metal plan, only the
    `usb` blocks of the old and new VMs should change. If the plan says either
    VM will reboot, drain it first.
+
+   **To another instance:** scale zwave-js to 0 on the old instance as in
+   step 1, and take the stick off it first: `zwave_agent = 0` and
+   `just metal-provision` there. On the cluster from before instances, which
+   has no state to apply, remove it by hand:
+   `ssh root@pve.lan.qidux.com qm set <id> --delete usb0` for `k8s-agent-1`
+   (`just pve-vm k8s-agent-1` shows the ID). Then set `zwave_agent` on the
+   new instance and run both recipes there.
 
 3. **Check the device:** `just ssh NEW`, then `ls -l /dev/serial/by-id/`.
 
@@ -143,7 +156,7 @@ of Z-Wave downtime. Devices keep their own state, but HA can't control them.
 
 5. **Check:** zwave-js-ui shows the controller and every node, HA's Z-Wave JS
    integration is connected, and toggling a device works. Commit the
-   `zwave_vm`/`zwave_node` change and update the pinned node on this page, the [Kubernetes page](./kubernetes.md) and the
+   `zwave_agent` change and update the pinned node on this page, the [Kubernetes page](./kubernetes.md) and the
    [Proxmox page](./proxmox.md#guests).
 
 If the store is lost, start zwave-js with an empty one. The keys come from the

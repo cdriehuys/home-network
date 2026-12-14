@@ -27,9 +27,9 @@ ISO under `cdimage/release/<version>/amd64/iso-cd/`, and its line in
    The new template's name is in the last lines of the output:
    `debian-<version>-amd64-netinst-<date>T<time>`. To list every VM and
    template on the host: `ssh root@pve.lan.qidux.com qm list`.
-2. To use it, set `vm_template` to that name: the default in
-   [metal/vars.tf](../../metal/vars.tf) for production, or
-   `metal/<instance>.tfvars`.
+2. To use it, set `vm_template` to that name in `metal/<instance>.tfvars`
+   for an existing instance. For new instances, set the default in
+   [metal/vars.tf](../../metal/vars.tf): `just new-instance` copies it.
 3. Existing agents keep their old template until they're replaced one at a
    time ([Kubernetes: replace an agent](./k8s-replace-agent.md)). New VMs
    use the new template.

@@ -2,7 +2,7 @@ terraform {
   required_version = ">= 1.8"
 
   # State backend and encryption as in metal/main.tf: one workspace per
-  # instance, production in the default workspace.
+  # instance, named after it. The default workspace isn't used.
   backend "s3" {
     bucket = "cdriehuys-homelab-tofu-state"
     key    = "platform/terraform.tfstate"
@@ -64,22 +64,38 @@ variable "state_passphrase" {
   sensitive   = true
 }
 
-# The defaults are production's values. Other instances set them in
-# <workspace>.tfvars, see docs/systems/kubernetes.md#instances.
-variable "ingress_domain" {
+# Each instance sets its values in <workspace>.tfvars, which
+# `just new-instance` writes. See docs/systems/kubernetes.md#instances.
+
+variable "apps_domain" {
   type        = string
-  description = "Ingresses are <name>.<ingress_domain>, covered by the wildcard certificate. Resolves through unbound_static_routes in provisioning/."
-  default     = "proxy2.lan.qidux.com"
+  description = "Apps are <name>.<apps_domain> on every instance. DNS points it at the live instance (ADR 0016)."
+  default     = "apps.lan.qidux.com"
 }
 
 locals {
-  # "production" for the default workspace, else the workspace name.
-  instance = terraform.workspace == "default" ? "production" : terraform.workspace
+  # The instance's pet name (ADR 0016).
+  instance = terraform.workspace
+
+  # This instance's own names, such as Argo CD, whichever instance is live.
+  instance_domain = "${local.instance}.lan.qidux.com"
 
   # Written by `just metal-fetch-kubeconfig`, one file per instance.
-  kubeconfig = local.instance == "production" ? "./.kubeconfig" : "./.kubeconfig.${local.instance}"
+  kubeconfig = "./.kubeconfig.${local.instance}"
 
-  argocd_hostname = "argocd.${var.ingress_domain}"
+  argocd_hostname = "argocd.${local.instance_domain}"
+}
+
+# Every instance is a named workspace: `just new-instance` picks the name.
+resource "terraform_data" "instance" {
+  input = local.instance
+
+  lifecycle {
+    precondition {
+      condition     = can(regex("^[a-z]+$", local.instance)) && local.instance != "default"
+      error_message = "Set TF_WORKSPACE to the instance's pet name (one lowercase word), not \"${local.instance}\". See docs/systems/kubernetes.md#instances."
+    }
+  }
 }
 
 provider "helm" {

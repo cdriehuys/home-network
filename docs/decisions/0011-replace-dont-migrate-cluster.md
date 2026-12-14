@@ -4,6 +4,8 @@
 
 **Superseded by:** [ADR 0012](./0012-argocd-app-of-apps.md), for moving `apps/` to the `s3` backend.
 
+**Superseded by:** [ADR 0016](./0016-pet-named-instances-stable-apps-domain.md), for building the replacement into the `default` workspaces.
+
 ## Context
 
 * Production's `metal`, `platform` and `apps` state is in Terraform Cloud,

@@ -39,8 +39,13 @@ ingress:
   enabled: true
   className: ""
   annotations: {}
+  # The same app on both domains until the proxy2 cluster is replaced (#27).
   hosts:
     - host: radarr.proxy2.lan.qidux.com
+      paths:
+        - path: /
+          pathType: Prefix
+    - host: radarr.apps.lan.qidux.com
       paths:
         - path: /
           pathType: Prefix
@@ -48,6 +53,7 @@ ingress:
    - secretName: lan-wildcard-tls
      hosts:
        - radarr.proxy2.lan.qidux.com
+       - radarr.apps.lan.qidux.com
 
 resources: {}
   # limits:

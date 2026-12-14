@@ -14,7 +14,7 @@ locals {
       }
     },
     {
-      for i in range(var.agent_count) : "${var.vm_name_prefix}-agent-${i + 1}" => {
+      for i in range(var.agent_count) : "${local.instance}-agent-${i + 1}" => {
         cpu    = var.agent_cpu
         memory = var.agent_memory
         disk   = var.agent_disk
@@ -97,7 +97,7 @@ resource "proxmox_virtual_environment_vm" "k8s" {
   }
 
   dynamic "usb" {
-    for_each = each.key == var.zwave_vm ? local.zwave_mappings : []
+    for_each = each.key == local.zwave_node ? local.zwave_mappings : []
 
     content {
       mapping = usb.value
@@ -123,6 +123,11 @@ output "vms" {
     for name, vm in proxmox_virtual_environment_vm.k8s :
     name => [for ip in vm.ipv4_addresses : ip if length(ip) > 0 ? startswith(ip[0], "192.168.") : false][0][0]
   }
+}
+
+output "zwave_node" {
+  description = "VM, and so k3s node, that has the Z-Wave stick, or \"\". Read by platform/."
+  value       = local.zwave_node
 }
 
 output "vm_template" {

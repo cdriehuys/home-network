@@ -63,9 +63,9 @@ resource "helm_release" "certificates" {
   namespace = local.cert_manager_namespace
 
   values = [yamlencode({
-    email         = var.email
-    ingressDomain = var.ingress_domain
-    certIssuer    = var.cert_issuer
+    email      = var.email
+    domains    = [var.apps_domain, local.instance_domain]
+    certIssuer = var.cert_issuer
   })]
 }
 

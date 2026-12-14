@@ -2,8 +2,8 @@ terraform {
   required_version = ">= 1.8"
 
   # State backend and encryption as in tofu-hello/main.tf (ADR 0010). One
-  # workspace per cluster instance: production is the default workspace
-  # (state at the key), others are at env:/<workspace>/<key>. Credentials come
+  # workspace per cluster instance, named after it (env:/<workspace>/<key>).
+  # The default workspace isn't used. Credentials come
   # from AWS_ACCESS_KEY_ID and AWS_SECRET_ACCESS_KEY (.env).
   backend "s3" {
     bucket = "cdriehuys-homelab-tofu-state"
@@ -67,13 +67,12 @@ provider "proxmox" {
 
 # The Z-Wave stick (Silicon Labs CP2102N). A mapping lets the terraform@pve
 # token pass it through; a raw host ID needs root@pam. Moving it to another VM
-# is one change to var.zwave_vm, see docs/systems/home-assistant.md. The
-# mapping name is global on the host, so only the instance with the stick
-# makes it.
+# is one change to var.zwave_agent, see docs/systems/home-assistant.md.
+# Mapping names are global on the host, so each instance's has its name.
 resource "proxmox_hardware_mapping_usb" "zwave" {
-  count = var.zwave_vm == "" ? 0 : 1
+  count = var.zwave_agent == 0 ? 0 : 1
 
-  name    = "zwave"
+  name    = "zwave-${local.instance}"
   comment = "Z-Wave stick for zwave-js"
 
   map = [
@@ -85,11 +84,25 @@ resource "proxmox_hardware_mapping_usb" "zwave" {
 }
 
 locals {
-  # "production" for the default workspace, else the workspace name.
-  instance = terraform.workspace == "default" ? "production" : terraform.workspace
+  # The instance's pet name (ADR 0016). It names the VMs, the Proxmox CSI
+  # user and the USB mapping.
+  instance = terraform.workspace
 
-  server_name    = "${var.vm_name_prefix}-server"
+  server_name    = "${local.instance}-server"
+  zwave_node     = var.zwave_agent == 0 ? "" : "${local.instance}-agent-${var.zwave_agent}"
   zwave_mappings = [for m in proxmox_hardware_mapping_usb.zwave : m.name]
+}
+
+# Every instance is a named workspace: `just new-instance` picks the name.
+resource "terraform_data" "instance" {
+  input = local.instance
+
+  lifecycle {
+    precondition {
+      condition     = can(regex("^[a-z]+$", local.instance)) && local.instance != "default"
+      error_message = "Set TF_WORKSPACE to the instance's pet name (one lowercase word), not \"${local.instance}\". See docs/systems/kubernetes.md#instances."
+    }
+  }
 }
 
 resource "tls_private_key" "provisioning_key" {

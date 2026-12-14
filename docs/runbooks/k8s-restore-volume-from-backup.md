@@ -13,7 +13,7 @@ disk into place under its old name. The PV and PVC don't change.
 
 * The app is down from step 3 until step 6, a few minutes. Step 2 takes about
   2 minutes for a k8s node's archive. Do it before stopping the app.
-* Have `platform/.kubeconfig` working and root SSH to `pve.lan.qidux.com`.
+* Have the cluster's kubeconfig working (`TF_WORKSPACE` set to the instance, or unset for the cluster from before instances) and root SSH to `pve.lan.qidux.com`.
 * Note the disk: `kubectl -n <namespace> get pvc <pvc> -o jsonpath='{.spec.volumeName}'`
   gives `pvc-<uid>`, and the disk is `vm-9999-pvc-<uid>`.
 * The restore writes every disk of that VM to `local-lvm`, about 40 GB for a

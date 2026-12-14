@@ -13,8 +13,8 @@ without this ([OS updates](../systems/kubernetes.md#os-updates)).
 * All nodes are `Ready` (`kubectl get nodes`). The playbook drains one node
   at a time, so the others need room for its pods.
 * Expect short outages:
-  * While the Z-Wave agent (`zwave_vm`) is drained, zwave-js is down.
-  * With only one agent, as in `proof`, every app is down while it updates.
+  * While the Z-Wave agent (`zwave_agent`) is drained, zwave-js is down.
+  * With only one agent, every app is down while it updates.
   * The server reboots last: the API is down for a minute or two, and apps
     keep serving.
 

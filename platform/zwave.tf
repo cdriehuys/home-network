@@ -1,14 +1,13 @@
 # The one deliberate node pin: zwave-js needs the Z-Wave stick, which Proxmox
-# passes through to a single VM (`zwave_vm` in metal/). Keep the two in step.
+# passes through to a single VM (`zwave_agent` in metal/). The node comes from
+# metal's state, so the two can't disagree.
 # See docs/systems/home-assistant.md#move-the-z-wave-stick-to-another-node.
-variable "zwave_node" {
-  type        = string
-  description = "Node that has the Z-Wave stick, or \"\" for none. Must match zwave_vm in metal/."
-  default     = "k8s-agent-1"
+locals {
+  zwave_node = data.terraform_remote_state.metal.outputs.zwave_node
 }
 
 resource "kubernetes_labels" "zwave_node" {
-  count = var.zwave_node == "" ? 0 : 1
+  count = local.zwave_node == "" ? 0 : 1
 
   api_version = "v1"
   kind        = "Node"
@@ -16,7 +15,7 @@ resource "kubernetes_labels" "zwave_node" {
   field_manager = "terraform-zwave"
 
   metadata {
-    name = var.zwave_node
+    name = local.zwave_node
   }
 
   labels = {

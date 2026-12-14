@@ -37,11 +37,11 @@ The code assumes all of these. Changing one means changing the linked code.
 | A TLS certificate that clients trust. Packer and Terraform verify it. | Packer [source](../../metal/packer/debian.source.pkr.hcl) (`insecure_skip_tls_verify = false`) |
 | Storage IDs `local` (ISOs, CT templates) and `local-lvm` (guest disks). The installer creates both on an ext4/LVM install. A ZFS install names it `local-zfs` instead. | Packer source |
 | Bridge `vmbr0` on 192.168.1.0/24, gateway 192.168.1.1 | vms.tf, Packer source |
-| 192.168.1.5–.8 free and outside the DHCP range (k3s VMs). .63 for the host. Other [cluster instances](./kubernetes.md#instances) need their own range (`proof`: .9–.10). | [metal/main.tf](../../metal/main.tf) (`first_ip`), `metal/<instance>.tfvars` |
+| The router's DHCP range is .32–.250. Below it, two IP blocks for [cluster instances](./kubernetes.md#instances), kept free: A (.16–.23) and B (.24–.31). .63 for the host, which is inside the DHCP range (#61). The cluster from before instances uses .5–.8 until it's replaced (#27). Static elsewhere: .1 (router), .2 and .3 (DNS Pis). | [metal/vars.tf](../../metal/vars.tf) (`first_ip`'s validation), [scripts/new-instance.py](../../scripts/new-instance.py), `metal/<instance>.tfvars` |
 | CPU supports `x86-64-v2-AES` | vms.tf, Packer source |
 | Root SSH from the workstation, key in the SSH agent | [metal/main.tf](../../metal/main.tf) (provider `ssh` block) |
 | `terraform@pve` user, `Terraform` role (including `Mapping.*` for the Z-Wave stick, and `Realm.AllocateUser` and `Permissions.Modify` for the CSI user) and API token | [metal/README.md](../../metal/README.md#proxmox-authentication) |
-| `kubernetes-csi@pve` user, `CSI` role and token `csi`, with `-<instance>` added for other cluster instances. OpenTofu makes them; nothing to do by hand. | [metal/csi.tf](../../metal/csi.tf), read by [platform/storage.tf](../../platform/storage.tf) |
+| `kubernetes-csi-<instance>@pve` user, `CSI-<instance>` role and token `csi-<instance>`, one set per cluster instance. OpenTofu makes them; nothing to do by hand. | [metal/csi.tf](../../metal/csi.tf), read by [platform/storage.tf](../../platform/storage.tf) |
 | The build VM can reach the workstation on TCP 8100 (Packer's HTTP server serves the preseed) | Packer source, [packer README](../../metal/packer/README.md#packer-http-server-connection) |
 | B2 bucket `cdriehuys-homelab-tofu-state`, with its key and the state passphrase in `.env` ([Backblaze B2](./backblaze-b2.md#opentofu-state-bucket)). `metal/` state holds the VM provisioning key. The current production cluster's state is in Terraform Cloud org `cdriehuys-lan` (workspace tagged `homelab`), and stays there until that cluster is replaced ([ADR 0011](../decisions/0011-replace-dont-migrate-cluster.md)). | [metal/main.tf](../../metal/main.tf) (`backend "s3"`) |
 | The template named by `vm_template` exists before `tofu apply` | [metal/vars.tf](../../metal/vars.tf), `metal/<instance>.tfvars`. vms.tf fails with a message listing the templates that exist. |
@@ -56,7 +56,7 @@ step 9 is where the code takes over.
 2. **Install PVE** on the NVMe with ext4 (LVM-thin), hostname
    `pve.lan.qidux.com`, IP 192.168.1.63/24, gateway 192.168.1.1. The installer
    creates `vmbr0`, `local` and `local-lvm`.
-3. **Network:** keep 192.168.1.5–.8 and .63 out of the DHCP range, and make
+3. **Network:** keep 192.168.1.16–.31 (both IP blocks) and the host's IP out of the DHCP range, and make
    `pve.lan.qidux.com` resolve to .63.
 4. **TLS:** Datacenter → ACME. Add a Let's Encrypt account
    (`default-production`) and a Cloudflare DNS plugin with an API token, then
@@ -97,10 +97,10 @@ The `pve` volume group has 16 GB unallocated. Swap is an 8 GB LV.
 
 | ID | Name | Kind | vCPU | RAM | Disk | Made by | Notes |
 |----|------|------|------|-----|------|---------|-------|
-| 107 | `debian-13.8.0-amd64-netinst-2026-12-12T18-27-23` | VM template | 2 | 2 GB | 10 GB | Packer | The one `vm_template` names for production and `proof`. |
+| 107 | `debian-13.8.0-amd64-netinst-2026-12-12T18-27-23` | VM template | 2 | 2 GB | 10 GB | Packer | The `vm_template` default, which `just new-instance` writes into new instances. |
 | 100, 104–106, 112 | `debian-12.7.0-…`, `debian-13.8.0-…` | VM template | 2 | 2 GB | 10 GB | Packer | No instance names them; 112 is what the live k3s VMs were cloned from. Deleting unused templates is #56. |
 | 101 | Plex | VM | 4 | 4 GB | 32 GB | Hand (2023, Debian 11 ISO) | GTX 980 Ti passthrough. Ansible adoption is #1. |
-| 113 | k8s-agent-1 | VM | 2 | 4 GB | 30 GB | Terraform | .6. Z-Wave stick passthrough (`zwave_vm` in [metal/vars.tf](../../metal/vars.tf)). |
+| 113 | k8s-agent-1 | VM | 2 | 4 GB | 30 GB | Terraform | .6. Z-Wave stick passthrough, through the `zwave` mapping made by its Terraform Cloud state. |
 | 114 | k8s-server | VM | 2 | 4 GB | 40 GB | Terraform | .5. Needs 4 GB ([why](./kubernetes.md#quirks)). |
 | 115 | k8s-agent-3 | VM | 2 | 4 GB | 30 GB | Terraform | .8 |
 | 116 | k8s-agent-2 | VM | 2 | 4 GB | 30 GB | Terraform | .7 |
