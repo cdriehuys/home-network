@@ -63,6 +63,18 @@ kubeconfigs stay apart. The examples use the name `otter`.
   answers `200`, **without** `-k`. If it fails with a self-signed certificate,
   check that `kubectl -n argocd get secret lan-wildcard-tls` has data; if
   not, restart reflector (see the [quirk](../systems/kubernetes.md#quirks)).
+* Homepage answers `200`, **without** `-k`:
+
+  ```shell
+  curl -sS -o /dev/null -w '%{http_code}\n' \
+    --resolve apps.lan.qidux.com:443:192.168.1.16 https://apps.lan.qidux.com/
+  ```
+
+  Use the instance's server IP. Apps answer only under the shared `apps`
+  domain, never `<app>.otter.lan.qidux.com`, and that DNS entry points at the
+  live instance ([Instances](../systems/kubernetes.md#instances)), so
+  `--resolve` sends the request to this one. To open it in a browser, map
+  `apps.lan.qidux.com` to the server IP in your own hosts file, not in DNS.
 * A PVC on `proxmox` binds, with a pod using it:
 
   ```shell
