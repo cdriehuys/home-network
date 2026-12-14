@@ -1,0 +1,45 @@
+# A weekly timer restarts k3s when its client certificate is close to
+# expiry, because k3s renews certificates only when it starts. See
+# docs/decisions/0015-renew-k3s-certificates-by-restart.md.
+
+- name: Pick the server's or the agent's unit and certificate
+  ansible.builtin.set_fact:
+    k3s_cert_renew_unit: "{{ 'k3s' if is_server else 'k3s-agent' }}"
+    k3s_cert_renew_cert: >-
+      {{ '/var/lib/rancher/k3s/server/tls/client-admin.crt' if is_server
+         else '/var/lib/rancher/k3s/agent/client-kubelet.crt' }}
+    k3s_cert_renew_calendar: >-
+      {{ k3s_cert_renew_calendar_server if is_server
+         else k3s_cert_renew_calendar_agent }}
+  vars:
+    is_server: "{{ inventory_hostname in groups['k8s_server'] }}"
+
+- name: Install the renewal script
+  become: true
+  ansible.builtin.template:
+    src: k3s-cert-renew.sh.j2
+    dest: /usr/local/sbin/k3s-cert-renew
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Install the service and timer
+  become: true
+  ansible.builtin.template:
+    src: "{{ item }}.j2"
+    dest: "/etc/systemd/system/{{ item }}"
+    owner: root
+    group: root
+    mode: "0644"
+  loop:
+    - k3s-cert-renew.service
+    - k3s-cert-renew.timer
+  notify: Restart k3s-cert-renew timer
+
+- name: Start the timer
+  become: true
+  ansible.builtin.systemd:
+    name: k3s-cert-renew.timer
+    state: started
+    enabled: true
+    daemon_reload: true

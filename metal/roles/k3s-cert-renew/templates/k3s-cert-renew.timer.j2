@@ -1,0 +1,13 @@
+# {{ ansible_managed }}
+[Unit]
+Description=Weekly check of the k3s certificates
+
+[Timer]
+OnCalendar={{ k3s_cert_renew_calendar }}
+{% if k3s_cert_renew_unit == 'k3s-agent' %}
+RandomizedDelaySec={{ k3s_cert_renew_random_delay }}
+{% endif %}
+Persistent=true
+
+[Install]
+WantedBy=timers.target

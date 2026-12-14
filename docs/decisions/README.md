@@ -30,3 +30,4 @@ When a new decision replaces all or part of an old one:
 | 0012 | [Argo CD installs the apps from a root Application, not Terraform](./0012-argocd-app-of-apps.md) | 2026-12-10 |
 | 0013 | [The k3s server keeps SQLite and runs only the control plane](./0013-k3s-server-sqlite-control-plane-only.md) | 2026-12-10 |
 | 0014 | [Keep k3s's Traefik and servicelb; local-path stays off](./0014-keep-k3s-bundled-traefik.md) | 2026-12-12 |
+| 0015 | [Renew k3s certificates with a weekly check and restart](./0015-renew-k3s-certificates-by-restart.md) | 2026-12-12 |

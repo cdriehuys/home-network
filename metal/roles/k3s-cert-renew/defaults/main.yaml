@@ -1,0 +1,11 @@
+# Restart k3s when the node's client certificate expires within this many
+# days. k3s renews certificates within 120 days of expiry when it starts
+# (90 before the May 2025 releases), so a restart always renews.
+k3s_cert_renew_days: 60
+
+# When the weekly check runs (systemd OnCalendar). The server checks a day
+# before the agents, so its restart is done first.
+k3s_cert_renew_calendar_server: "Mon *-*-* 04:00:00"
+k3s_cert_renew_calendar_agent: "Tue *-*-* 04:00:00"
+# Spreads the agents' restarts so they don't all restart at once.
+k3s_cert_renew_random_delay: 3h

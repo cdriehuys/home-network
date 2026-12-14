@@ -76,6 +76,15 @@
   roles:
     - name: k3s.orchestration.k3s_agent
 
+# k3s renews its certificates only when it starts. A weekly timer restarts it
+# when they're close to expiry (ADR 0015).
+- name: K8s certificate renewal
+  hosts: k8s
+  become: true
+
+  roles:
+    - name: k3s-cert-renew
+
 - name: Common utilities
   hosts: k8s
   become: true

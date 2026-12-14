@@ -89,8 +89,12 @@ metal-fetch-kubeconfig:
     #!/usr/bin/env bash
     set -euf
 
+    # Fetch again when the client certificate expires within 60 days too:
+    # the server's weekly timer renews its own by then (ADR 0015).
     auth_check="$(KUBECONFIG={{ kubeconfig }} kubectl auth can-i get pods 2>/dev/null || true)"
-    if [[ "${auth_check}" = "yes" ]]; then
+    if [[ "${auth_check}" = "yes" ]] && KUBECONFIG={{ kubeconfig }} kubectl config view --raw --minify \
+            -o jsonpath='{.users[0].user.client-certificate-data}' \
+            | base64 -d | openssl x509 -noout -checkend $((60 * 86400)) > /dev/null 2>&1; then
         echo "Valid Kubernetes config already present"
         exit 0
     fi
@@ -214,11 +218,31 @@ ha-check-config:
         exit 1
     fi
 
-# Collect Kubernetes cluster facts into a report file (read-only)
+# Collect Kubernetes cluster and datastore facts into a report file (read-only)
 [group('k8s')]
 k8s-report out='k8s-report.txt':
+    #!/usr/bin/env bash
+    set -uo pipefail
     KUBECONFIG={{ kubeconfig }} sh scripts/k8s-cluster-report.sh > {{ out }}
-    @echo "Wrote {{ out }}. It has internal IPs and names: don't commit it."
+
+    # The datastore's facts need the server's disk, over SSH with the
+    # instance's provisioning key.
+    key_file="$(mktemp)"
+    trap 'rm -f "${key_file}"' EXIT
+    server="$(tofu -chdir=metal output -json vms 2>/dev/null \
+        | jq -r 'to_entries[] | select(.key | endswith("-server")) | .value' 2>/dev/null)"
+    if [[ -n "${server}" ]] && tofu -chdir=metal output -raw provisioning_key_private > "${key_file}" 2>/dev/null; then
+        ssh -i "${key_file}" -o StrictHostKeyChecking=no -o BatchMode=yes "provisioning@${server}" \
+            'sudo sh -s' < scripts/k3s-datastore-report.sh >> {{ out }} 2>&1
+    else
+        cat >> {{ out }} <<'EOF'
+
+    ===== Datastore =====
+    Skipped: no SSH key for this instance in OpenTofu. Run by hand:
+      ssh <server> 'sudo sh -s' < scripts/k3s-datastore-report.sh
+    EOF
+    fi
+    echo "Wrote {{ out }}. It has internal IPs and names: don't commit it."
 
 # List Proxmox CSI volumes nothing uses; --delete removes them, asking for each
 [group('k8s')]

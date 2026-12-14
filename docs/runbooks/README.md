@@ -10,6 +10,7 @@ Find what you're seeing or what you need to do, then follow the link.
 | Pool `Primary` state is DEGRADED | TrueNAS email | [TrueNAS pool degraded](./truenas-pool-degraded.md) |
 | READ/WRITE errors or FAULTED disks, SMART clean | `zpool status` | [TrueNAS disk errors, SMART clean](./truenas-disk-errors-smart-clean.md) |
 | Outside names fail to resolve, LAN names still work | Failing services | [DNS: external lookups fail](./dns-external-lookups-fail.md) |
+| `kubectl` gets `Unauthorized` | `kubectl`, `just` recipes | [Kubernetes: kubectl gets Unauthorized](./k8s-unauthorized.md) |
 
 ## Tasks
 

@@ -1,0 +1,45 @@
+#!/bin/sh
+# {{ ansible_managed }}
+# Restart {{ k3s_cert_renew_unit }} if its client certificate expires within
+# the given days (default {{ k3s_cert_renew_days }}), so k3s renews it. Exits
+# non-zero if the certificate wasn't renewed.
+set -eu
+
+days="${1:-{{ k3s_cert_renew_days }}}"
+unit="{{ k3s_cert_renew_unit }}"
+cert="{{ k3s_cert_renew_cert }}"
+
+# k3s renews only certificates within 120 days of expiry, so a restart with
+# more days left changes nothing.
+if [ "${days}" -gt 120 ]; then
+    echo "k3s renews certificates only within 120 days of expiry: use 120 days or fewer." >&2
+    exit 2
+fi
+
+enddate() { openssl x509 -noout -enddate -in "${cert}" 2>/dev/null | cut -d= -f2; }
+
+before="$(enddate)"
+echo "${cert} expires ${before}"
+if openssl x509 -noout -checkend $((days * 86400)) -in "${cert}" > /dev/null; then
+    echo "More than ${days} days left: nothing to do."
+    exit 0
+fi
+
+echo "Less than ${days} days left: restarting ${unit}."
+# Return at once instead of waiting for k3s to report ready: the k3s units
+# have no start timeout. The loop below waits for the certificate instead.
+systemctl restart --no-block "${unit}"
+
+# k3s writes the renewed certificate while it starts. A server with a large
+# datastore can take a long time to get there, so wait up to 2 hours.
+for _ in $(seq 240); do
+    sleep 30
+    after="$(enddate)"
+    if [ -n "${after}" ] && [ "${after}" != "${before}" ]; then
+        echo "Renewed: ${cert} expires ${after}"
+        exit 0
+    fi
+done
+
+echo "${cert} wasn't renewed after restarting ${unit}: it still expires ${before}." >&2
+exit 1

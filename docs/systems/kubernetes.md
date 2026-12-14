@@ -11,7 +11,10 @@ READMEs next to the code; this page links to them.
 * **Ingress:** `*.proxy2.lan.qidux.com`, TLS from one wildcard certificate.
   Argo CD is at <https://argocd.proxy2.lan.qidux.com>.
 * **Diagnostics:** `just k8s-report` collects the live facts on this page in
-  one read-only run ([script](../../scripts/k8s-cluster-report.sh)). It lists
+  one read-only run ([script](../../scripts/k8s-cluster-report.sh)), including
+  certificate expiry. Over SSH it adds the server's datastore size and
+  compaction lag ([script](../../scripts/k3s-datastore-report.sh)); for an
+  instance without an SSH key in OpenTofu, run that script by hand. It lists
   secret names but not their contents. Don't commit the output.
 * **Code:** three layers. `metal/` and `platform/` are OpenTofu stacks with
   state in B2 ([ADR 0010](../decisions/0010-opentofu-state-in-b2.md)), one
@@ -96,6 +99,11 @@ The live `k8s-server` was built before that and differs until the cutover
   the `k3s.orchestration` collection ([k3s-ansible](https://github.com/k3s-io/k3s-ansible))
   1.3.0, pinned in [requirements.yml](../../requirements.yml). The live
   cluster runs `v1.32.1+k3s1` until the cutover (#27).
+* **Certificate renewal:** a weekly timer on each node restarts k3s when its
+  client certificate expires within 60 days, so k3s renews it
+  ([ADR 0015](../decisions/0015-renew-k3s-certificates-by-restart.md),
+  [role](../../metal/roles/k3s-cert-renew/)). The live cluster doesn't have
+  it until the cutover (#27).
 * **Server args:** `--flannel-backend=none --disable-network-policy`, so Cilium
   can be the CNI. Until `just platform` installs Cilium, nodes stay `NotReady`.
   `--disable=local-storage` turns off k3s's `local-path` StorageClass, so
@@ -487,11 +495,13 @@ restart the server with the new token before step 2, it won't start.
   leaves it `Pending`. To move the stick, follow
   [Move the Z-Wave stick](./home-assistant.md#move-the-z-wave-stick-to-another-node).
 * **Client certificates expire after a year,** and k3s renews them only
-  when it starts. Nothing restarted k3s between 2025-10-28 and 2026-10-28, so
-  every client certificate expired and the kubeconfig got `Unauthorized`.
-  Apps kept serving. Fix: restart `k3s` on the server and `k3s-agent` on each
-  agent, then fetch the kubeconfig again. The new certificates expire
-  2027-12-07. A restart within 90 days of expiry renews them early.
+  when it starts: within 120 days of expiry (90 on the live `v1.32.1`). Nothing
+  restarted k3s between 2025-10-28 and 2026-10-28, so every client
+  certificate expired and the kubeconfig got `Unauthorized`. Apps kept
+  serving. The fix is in
+  [Kubernetes: kubectl gets Unauthorized](../runbooks/k8s-unauthorized.md).
+  The live certificates expire 2027-12-07. On clusters built from `metal/`,
+  a weekly timer renews them ([Topology](#topology)).
 * **The SQLite datastore grew to 15.7 GB.** k3s keeps its state in
   `/var/lib/rancher/k3s/server/db/state.db`. On 2026-12-07 kine's compaction
   was 5.6 million revisions behind (about 76 days of writes). The restart

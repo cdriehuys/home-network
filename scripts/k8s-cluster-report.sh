@@ -1,7 +1,9 @@
 #!/bin/sh
 # Collect the facts behind docs/systems/kubernetes.md from the k3s cluster.
-# Read-only: only `get`/`list` calls, changes nothing. Lists secret names but
-# never their contents. Runs on the workstation with kubectl and helm.
+# Read-only: only `get`/`list` calls and TLS handshakes, changes nothing.
+# Lists secret names but never their contents. Runs on the workstation with
+# kubectl, helm and openssl. The datastore's facts need the server's disk:
+# scripts/k3s-datastore-report.sh.
 #
 # Usage: `just k8s-report`, or from the repo:
 #   KUBECONFIG=platform/.kubeconfig sh scripts/k8s-cluster-report.sh > report.txt
@@ -18,6 +20,22 @@ kubectl cluster-info 2>&1 | head -n 2
 
 section "Nodes"
 kubectl get nodes -o wide
+
+# Client and serving certificates last a year; k3s renews them only when it
+# starts (docs/runbooks/k8s-unauthorized.md).
+section "Certificates (notAfter)"
+enddate() { openssl x509 -noout -enddate 2>/dev/null | cut -d= -f2; }
+printf 'kubeconfig client: %s\n' "$(kubectl config view --raw --minify \
+    -o jsonpath='{.users[0].user.client-certificate-data}' | base64 -d | enddate)"
+api="$(kubectl config view --minify -o jsonpath='{.clusters[0].cluster.server}' | sed 's|^https://||')"
+printf 'API server (%s): %s\n' "${api}" \
+    "$(openssl s_client -connect "${api}" </dev/null 2>/dev/null | enddate)"
+kubectl get nodes --no-headers \
+    -o custom-columns='NAME:.metadata.name,IP:.status.addresses[?(@.type=="InternalIP")].address' |
+while read -r name ip; do
+    printf 'kubelet %s (%s:10250): %s\n' "${name}" "${ip}" \
+        "$(openssl s_client -connect "${ip}:10250" </dev/null 2>/dev/null | enddate)"
+done
 
 section "Helm releases"
 helm list -A 2>&1 || echo "no helm"
