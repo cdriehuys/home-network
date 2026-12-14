@@ -47,7 +47,7 @@ kubeconfigs stay apart. The examples use the name `otter`.
        - "192.168.1.17"
    ```
 
-   Then run `ansible-playbook provisioning/dns.yml` from `provisioning/`.
+   Then run `ansible-playbook -i inventory.yml dns.yml` from `provisioning/`.
 
 ## Verify
 
