@@ -6,6 +6,12 @@ unbound_static_routes:
       - "192.168.1.5"
       - "192.168.1.6"
       - "192.168.1.7"
+  apps:
+    hostname: apps.lan.qidux.com
+    ips:
+      - "192.168.1.16"
+      - "192.168.1.17"
+      - "192.168.1.18"
   owl:
     hostname: owl.lan.qidux.com
     ips:
