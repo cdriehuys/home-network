@@ -1,13 +1,17 @@
 #!/bin/sh
 # {{ ansible_managed }}
-# Restart {{ k3s_cert_renew_unit }} if its client certificate expires within
-# the given days (default {{ k3s_cert_renew_days }}), so k3s renews it. Exits
-# non-zero if the certificate wasn't renewed.
+# Restart {{ k3s_cert_renew_unit }} if any of its certificates expires within
+# the given days (default {{ k3s_cert_renew_days }}), so k3s renews them. Checks
+# every certificate k3s keeps in {{ k3s_cert_renew_dirs | join(', ') }},
+# except the CAs, which last 10 years and aren't renewed on start.
+{% if k3s_cert_renew_port %}
+# Also checks the certificate served on port {{ k3s_cert_renew_port }}.
+{% endif %}
+# Exits non-zero if a certificate wasn't renewed.
 set -eu
 
 days="${1:-{{ k3s_cert_renew_days }}}"
 unit="{{ k3s_cert_renew_unit }}"
-cert="{{ k3s_cert_renew_cert }}"
 
 # k3s renews only certificates within 120 days of expiry, so a restart with
 # more days left changes nothing.
@@ -15,31 +19,63 @@ if [ "${days}" -gt 120 ]; then
     echo "k3s renews certificates only within 120 days of expiry: use 120 days or fewer." >&2
     exit 2
 fi
+seconds=$((days * 86400))
 
-enddate() { openssl x509 -noout -enddate -in "${cert}" 2>/dev/null | cut -d= -f2; }
+# Print "<notAfter in seconds> <name> (<notAfter>)", or 0 if unreadable.
+line() {
+    end="$(cut -d= -f2)"
+    printf '%s %s (%s)\n' "$(date -d "${end:-1970-01-01}" +%s 2>/dev/null || echo 0)" "$1" "${end}"
+}
 
-before="$(enddate)"
-echo "${cert} expires ${before}"
-if openssl x509 -noout -checkend $((days * 86400)) -in "${cert}" > /dev/null; then
-    echo "More than ${days} days left: nothing to do."
+# Every certificate, earliest first.
+certs() {
+    {
+    for f in {% for d in k3s_cert_renew_dirs %}{{ d }}/*.crt {% endfor %}; do
+        case "${f}" in *-ca.crt|*-ca.nochain.crt) continue ;; esac
+        [ -f "${f}" ] || continue
+        openssl x509 -noout -enddate -in "${f}" 2>/dev/null | line "${f}"
+    done
+{% if k3s_cert_renew_port %}
+    # Skipped while k3s isn't serving.
+    served="$(openssl s_client -connect 127.0.0.1:{{ k3s_cert_renew_port }} </dev/null 2>/dev/null \
+        | openssl x509 -noout -enddate 2>/dev/null)"
+    [ -z "${served}" ] || echo "${served}" | line "port {{ k3s_cert_renew_port }}"
+{% endif %}
+    } | sort -n
+}
+
+# Print the certificates that expire within the threshold, or can't be read.
+expiring() {
+    limit=$(($(date +%s) + seconds))
+    certs | while read -r end rest; do
+        [ "${end}" -ge "${limit}" ] || echo "${rest}"
+    done
+}
+
+soon="$(expiring)"
+if [ -z "${soon}" ]; then
+    echo "Every certificate has more than ${days} days left: nothing to do."
+    echo "Earliest: $(certs | head -n 1 | cut -d' ' -f2-)"
     exit 0
 fi
 
-echo "Less than ${days} days left: restarting ${unit}."
+echo "Expiring within ${days} days:"
+echo "${soon}"
+echo "Restarting ${unit}."
 # Return at once instead of waiting for k3s to report ready: the k3s units
-# have no start timeout. The loop below waits for the certificate instead.
+# have no start timeout. The loop below waits for the certificates instead.
 systemctl restart --no-block "${unit}"
 
-# k3s writes the renewed certificate while it starts. A server with a large
+# k3s writes renewed certificates while it starts. A server with a large
 # datastore can take a long time to get there, so wait up to 2 hours.
 for _ in $(seq 240); do
     sleep 30
-    after="$(enddate)"
-    if [ -n "${after}" ] && [ "${after}" != "${before}" ]; then
-        echo "Renewed: ${cert} expires ${after}"
+    if [ -z "$(expiring)" ]; then
+        echo "Renewed. Every certificate now has more than ${days} days left."
         exit 0
     fi
 done
 
-echo "${cert} wasn't renewed after restarting ${unit}: it still expires ${before}." >&2
+echo "Still expiring within ${days} days after restarting ${unit}:" >&2
+expiring >&2
 exit 1

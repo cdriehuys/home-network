@@ -20,9 +20,13 @@
 ## Decision
 
 * A systemd timer on every node, installed by the `k3s-cert-renew` role in
-  [metal/](../../metal/roles/k3s-cert-renew/), checks the node's client
-  certificate weekly. If it expires within 60 days, it restarts k3s and checks
-  that the certificate was renewed.
+  [metal/](../../metal/roles/k3s-cert-renew/), checks every certificate k3s
+  keeps on the node weekly, CAs aside, and on the server also the one the API
+  serves on port 6443. If any expires within 60 days, it restarts k3s and
+  checks that all of them now have more than 60 days left. They can drift
+  apart: a restart renews only the ones inside k3s's window, and the live
+  cluster's API certificate expires 4 months before the rest, apparently
+  renewed by k3s while it ran.
 * The server checks on Monday, the agents on Tuesday at random times within
   3 hours, so the server is renewed first and the agents don't restart
   together.

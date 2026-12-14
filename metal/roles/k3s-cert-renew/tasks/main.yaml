@@ -1,13 +1,16 @@
-# A weekly timer restarts k3s when its client certificate is close to
+# A weekly timer restarts k3s when any of its certificates is close to
 # expiry, because k3s renews certificates only when it starts. See
 # docs/decisions/0015-renew-k3s-certificates-by-restart.md.
 
-- name: Pick the server's or the agent's unit and certificate
+- name: Pick the server's or the agent's unit and certificates
   ansible.builtin.set_fact:
     k3s_cert_renew_unit: "{{ 'k3s' if is_server else 'k3s-agent' }}"
-    k3s_cert_renew_cert: >-
-      {{ '/var/lib/rancher/k3s/server/tls/client-admin.crt' if is_server
-         else '/var/lib/rancher/k3s/agent/client-kubelet.crt' }}
+    # A server also runs an agent, so it has both directories.
+    k3s_cert_renew_dirs: >-
+      {{ ['/var/lib/rancher/k3s/server/tls', '/var/lib/rancher/k3s/agent'] if is_server
+         else ['/var/lib/rancher/k3s/agent'] }}
+    # The API's serving certificate isn't a file in those directories.
+    k3s_cert_renew_port: "{{ 6443 if is_server else '' }}"
     k3s_cert_renew_calendar: >-
       {{ k3s_cert_renew_calendar_server if is_server
          else k3s_cert_renew_calendar_agent }}

@@ -26,8 +26,10 @@ Run these with the instance's `TF_WORKSPACE` and `KUBECONFIG` set, as in the
 
 1. When the workstation's client certificate expires:
    `kubectl config view --raw --minify -o jsonpath='{.users[0].user.client-certificate-data}' | base64 -d | openssl x509 -noout -enddate`
-2. On the server (`just ssh <prefix>-server`), when its client certificate
-   expires:
+2. On the server, when its client certificate expires. Use
+   `just ssh <prefix>-server`, or, without the VMs' SSH key,
+   `ssh root@pve.lan.qidux.com qm guest exec <server VM ID> -- …` (the ID is in
+   `qm list`):
    `sudo openssl x509 -noout -enddate -in /var/lib/rancher/k3s/server/tls/client-admin.crt`
 3. Compare:
    * Step 2's date is in the future and later than step 1's → **stale
