@@ -4,9 +4,10 @@
 # renewal timer. Read-only: opens state.db read-only and changes nothing.
 # Runs on the k3s server as root.
 #
-# Usage: `just k8s-report` appends it for instances with an SSH key in
-# OpenTofu, or by hand:
-#   ssh <server> 'sudo sh -s' < scripts/k3s-datastore-report.sh
+# Usage: `just k8s-report` appends it, run through the Proxmox guest agent.
+# By hand, with the server VM's ID from `qm list`:
+#   ssh root@pve.lan.qidux.com qm guest exec <id> --pass-stdin 1 -- sh -s \
+#       < scripts/k3s-datastore-report.sh | jq -r '."out-data"'
 
 db_dir=/var/lib/rancher/k3s/server/db
 tls_dir=/var/lib/rancher/k3s/server/tls

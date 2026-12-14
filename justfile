@@ -225,22 +225,21 @@ k8s-report out='k8s-report.txt':
     set -uo pipefail
     KUBECONFIG={{ kubeconfig }} sh scripts/k8s-cluster-report.sh > {{ out }}
 
-    # The datastore's facts need the server's disk, over SSH with the
-    # instance's provisioning key.
-    key_file="$(mktemp)"
-    trap 'rm -f "${key_file}"' EXIT
-    server="$(tofu -chdir=metal output -json vms 2>/dev/null \
-        | jq -r 'to_entries[] | select(.key | endswith("-server")) | .value' 2>/dev/null)"
-    if [[ -n "${server}" ]] && tofu -chdir=metal output -raw provisioning_key_private > "${key_file}" 2>/dev/null; then
-        ssh -i "${key_file}" -o StrictHostKeyChecking=no -o BatchMode=yes "provisioning@${server}" \
-            'sudo sh -s' < scripts/k3s-datastore-report.sh >> {{ out }} 2>&1
+    # The datastore's facts need the server's disk. Proxmox runs the script
+    # in the server VM through the QEMU guest agent, so no SSH key is needed.
+    # k3s names each node after its VM.
+    server="$(KUBECONFIG={{ kubeconfig }} kubectl get nodes -l node-role.kubernetes.io/control-plane \
+        -o jsonpath='{.items[0].metadata.name}' 2>/dev/null)"
+    id=""
+    if [[ -n "${server}" ]]; then
+        id="$(ssh root@pve.lan.qidux.com qm list | awk -v n="${server}" '$2 == n {print $1}')"
+    fi
+    if [[ -n "${id}" ]]; then
+        ssh root@pve.lan.qidux.com qm guest exec "${id}" --timeout 600 --pass-stdin 1 -- sh -s \
+            < scripts/k3s-datastore-report.sh | jq -r '."out-data", (."err-data" // empty)' >> {{ out }}
     else
-        cat >> {{ out }} <<'EOF'
-
-    ===== Datastore =====
-    Skipped: no SSH key for this instance in OpenTofu. Run by hand:
-      ssh <server> 'sudo sh -s' < scripts/k3s-datastore-report.sh
-    EOF
+        echo "===== Datastore =====" >> {{ out }}
+        echo "Skipped: no control-plane node with {{ kubeconfig }}, or no Proxmox VM named '${server}'." >> {{ out }}
     fi
     echo "Wrote {{ out }}. It has internal IPs and names: don't commit it."
 
