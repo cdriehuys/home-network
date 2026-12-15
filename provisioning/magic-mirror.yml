@@ -9,7 +9,7 @@
         key_sync_url: "{{ authorized_keys_url }}"
     - role: magic-mirror-kiosk
       vars:
-        magic_mirror_kiosk_url: https://magic-mirror.proxy2.lan.qidux.com
+        magic_mirror_kiosk_url: https://magic-mirror.apps.lan.qidux.com
 
   tasks:
     - name: Remove Consul (#35)
