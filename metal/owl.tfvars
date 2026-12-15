@@ -7,9 +7,9 @@ agent_count = 2
 
 vm_template = "debian-13.8.0-amd64-netinst-2026-12-12T18-27-23"
 
-server_memory = 2048
+server_memory = 4096
 agent_memory  = 4096
 
 # The agent that gets the Z-Wave stick: 1 on the instance that goes live,
 # moved over at the cutover (docs/systems/home-assistant.md). 0 for none.
-zwave_agent = 0
+zwave_agent = 1
