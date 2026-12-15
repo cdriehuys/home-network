@@ -4,6 +4,17 @@
     name: unbound
     state: present
 
+# openresolv's unbound subscriber writes resolvconf_resolvers.conf and restarts
+# unbound when that file changes. It runs while unbound-resolvconf.service stops,
+# which deadlocks our restart until systemd's 90s stop timeout (#62). unbound.conf
+# sets the forward zones, so turn the subscriber off.
+- name: Stop openresolv from writing an unbound forward config
+  become: true
+  ansible.builtin.lineinfile:
+    path: /etc/resolvconf.conf
+    regexp: '^#?\s*unbound_conf='
+    line: "#unbound_conf= (disabled by Ansible: unbound.conf sets the forward zones)"
+
 - name: Upload helper scripts
   become: true
   ansible.builtin.copy:
