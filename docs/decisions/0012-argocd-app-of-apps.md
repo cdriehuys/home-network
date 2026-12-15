@@ -34,10 +34,10 @@ that moves `apps/` to the `s3` backend.
 * Each instance picks the files with `apps_include`. `proof` runs only
   `homepage`, so it never runs apps that act on the outside world next to
   production.
-* The private apps get the same treatment, without naming their
-  repository here. `platform/` makes their Application and repository
-  credential from two variables that only `local.auto.tfvars` sets. Without
-  them, there are no private apps.
+* Private apps are optional: plain manifests in a private repository.
+  `platform/` makes their Application and repository credential from two
+  variables that only `local.auto.tfvars` sets. Without them, there are no
+  private apps.
 
 ## Consequences
 

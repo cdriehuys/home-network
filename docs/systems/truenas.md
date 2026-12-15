@@ -17,15 +17,15 @@ Reference facts for the NAS. Steps for fixing problems live in the
 
 * One RAIDZ2 vdev with 6 disks: any 2 can fail without data loss.
 * **Backups:** Cloud Sync task "Backblaze Backup" pushes `/mnt/Primary` to
-  Backblaze B2 every night at 03:38, in `SYNC` mode. It excludes `Media/` and
-  one private path. That covers every NFS volume the apps use, plus the
+  Backblaze B2 every night at 03:38, in `SYNC` mode. It excludes `Media/`.
+  That covers every NFS volume the apps use, plus the
   [Proxmox backups](./proxmox.md#backups). **Media isn't backed up.** It can be
   re-downloaded, but losing it would be painful. "Backblaze Restore" is a
   disabled pull task for restores. What each service relies on is in the
   [service inventory](../inventory/services.md).
 * **Used by:** k8s NFS volumes in [`platform/storage.tf`](../../platform/storage.tf)
-  (`/mnt/Primary/Media`, `/mnt/Primary/backups/media-downloaders`) and the
-  private apps' data under `/mnt/Primary/applications`.
+  (`/mnt/Primary/Media`, `/mnt/Primary/backups/media-downloaders`), and
+  `/mnt/Primary/applications` for any private apps.
 * **Spare:** keep one cold spare on hand: a drive with status `Storage` in
   [drives.csv](../inventory/drives.csv).
 
@@ -42,7 +42,7 @@ Live on 2026-12-15:
 
 | Share (dataset) | Clients | Maproot | Hosts | Permissions | Covers |
 |-----------------|---------|---------|-------|-------------|--------|
-| `/mnt/Primary/applications` | k8s nodes | `root:wheel` | 192.168.1.16–.18, `owl`'s nodes. A new instance's nodes are added at each cutover ([Make an instance live](./kubernetes.md#make-an-instance-live)). | 755, owned by root, no ACL | The private apps' data. `registry/` is unused. |
+| `/mnt/Primary/applications` | k8s nodes | `root:wheel` | 192.168.1.16–.18, `owl`'s nodes. A new instance's nodes are added at each cutover ([Make an instance live](./kubernetes.md#make-an-instance-live)). | 755, owned by root, no ACL | Data for any private apps. `registry/` is unused. |
 | `/mnt/Primary/backups` | k8s nodes | none (root squashed) | any | 777 with ACL | `media-downloaders/`, the *arr apps' scheduled backups |
 | `/mnt/Primary/backups/proxmox` | Proxmox host | none (root squashed) | any | 777 with ACL. Files are written as uid 65534. | [Proxmox backups](./proxmox.md#backups) |
 | `/mnt/Primary/Media` | k8s nodes | `root` | any | 777 with ACL | Media for sonarr, radarr and sabnzbd |
@@ -53,7 +53,7 @@ All are read-write, Mapall empty, and enabled.
 `root` or a directory it can write to as the squashed user (777, as on
 `backups`). Without either, writes fail with `mkdir … permission denied`
 while reads still work. `applications` has no ACL, is 755 and has Maproot
-`root`. Nothing is known to write to it as root; check what the private apps
+`root`. Nothing is known to write to it as root; check what its clients
 need before removing it. Give Maproot `root` only to the hosts that need it:
 it gives them root on the dataset.
 

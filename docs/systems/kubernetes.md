@@ -60,7 +60,7 @@ And these mark the live instance:
 | What | Live instance | Others (`just new-instance` default) | Set by |
 |------|---------------|--------------------------------------|--------|
 | Apps the root Application syncs | all `apps/*.yaml` | `homepage.yaml` | `apps_include` |
-| Private apps | yes | none | `private_apps_repo` |
+| Private apps (optional) | yes | none | `private_apps_repo` |
 | Z-Wave stick | `zwave_agent = 1` | `0` | `zwave_agent` |
 | `apps.lan.qidux.com` in DNS | points at its node IPs | no | [dns.yml](../../provisioning/group_vars/dns/dns.yml) |
 
@@ -95,14 +95,14 @@ still runs:
    [sealing keys](#restore) first, and include `sealed-secrets.yaml` before
    any app that has a SealedSecret: without the controller, Argo CD can't
    sync those apps (`failed to discover server resources for group version
-   bitnami.com/v1alpha1`). Remove the `private_apps_repo = ""` line when the
+   bitnami.com/v1alpha1`). Remove the `private_apps_repo = ""` line when any
    private apps move. Move each app's data with
    [attach a kept volume](../runbooks/k8s-attach-kept-volume.md), after
    scaling it to 0 with auto-sync off on the old instance, and the Z-Wave
    stick as in [Move the Z-Wave stick](./home-assistant.md#move-the-z-wave-stick-to-another-node).
-   The private apps' NFS share,
-   `/mnt/Primary/applications`, allows only listed hosts: add the new
-   instance's IP block on the NAS first ([TrueNAS](./truenas.md)).
+   NFS shares that allow only listed hosts, such as
+   `/mnt/Primary/applications`, need the new instance's IP block added on
+   the NAS first ([TrueNAS](./truenas.md#nfs-shares)).
 2. Point the `apps` entry in `unbound_static_routes` at the new instance's
    node IPs and run [dns.yml](../../provisioning/dns.yml). Clients cache the
    answer for 30 seconds.
@@ -250,31 +250,27 @@ instance:
 |-----|---------|----|
 | sonarr, radarr | sabnzbd (download client) | `http://sabnzbd:80` |
 | prowlarr | sonarr, radarr (synced indexers) | `http://sonarr`, `http://radarr`; tells them to call back at `http://prowlarr` |
-| prowlarr | whisparr, a private app | `http://whisparr.private`; tells it to call back at `http://prowlarr.media` |
-| whisparr | sabnzbd | `http://sabnzbd.media:80` |
 
 A link through an ingress name would break while apps move between
 instances.
 
-Argo CD also has the Application `private`, which isn't in `apps/`. It
-deploys two private apps from `k8s/` in a private repository, which has its
-own README. [platform/apps.tf](../../platform/apps.tf) installs it next to the
-root, with the repository credential, when `private_apps_repo` and
-`private_apps_ssh_key` are set. They go in `platform/local.auto.tfvars`, so
-this repository never names the private one. The root doesn't prune it,
-since the root didn't create it. Their storage is in the tables below,
-without names. Their SMB share follows [SMB shares](#smb-shares).
+Private apps are optional. When `private_apps_repo` and
+`private_apps_ssh_key` are set in `platform/local.auto.tfvars`,
+[platform/apps.tf](../../platform/apps.tf) installs an Application `private`
+next to the root, with the repository credential. It isn't in `apps/`: it
+syncs the plain manifests under `k8s/` in that private repository into the
+`private` namespace. The root doesn't prune it, since the root didn't create
+it.
 
 ## Storage
 
 | StorageClass | Backed by | Used by | Defined in |
 |--------------|-----------|---------|------------|
-| `proxmox` (default) | A disk on the Proxmox host's `local-lvm`, attached to the VM that runs the pod. `Retain`, and in the nightly backup. | App config (the *arrs, sabnzbd, Home Assistant, zwave-js, the private apps) | [platform/storage.tf](../../platform/storage.tf) |
-| `nfs-shared` | Static PVs on TrueNAS `freenas.lan.qidux.com`. No provisioner: each PV is written by hand. | Media and backups (`media` namespace), the private apps | [platform/storage.tf](../../platform/storage.tf) |
+| `proxmox` (default) | A disk on the Proxmox host's `local-lvm`, attached to the VM that runs the pod. `Retain`, and in the nightly backup. | App config (the *arrs, sabnzbd, Home Assistant, zwave-js) | [platform/storage.tf](../../platform/storage.tf) |
+| `nfs-shared` | Static PVs on TrueNAS `freenas.lan.qidux.com`. No provisioner: each PV is written by hand. | Media and backups (`media` namespace) | [platform/storage.tf](../../platform/storage.tf) |
 
-NFS exports used: `/mnt/Primary/Media`, `/mnt/Primary/backups/media-downloaders`,
-and the private apps' data under `/mnt/Primary/applications` (pool details on the
-[TrueNAS page](./truenas.md)). The PVs claim `1Gi` but NFS doesn't enforce it.
+NFS exports used: `/mnt/Primary/Media` and `/mnt/Primary/backups/media-downloaders`
+(pool details on the [TrueNAS page](./truenas.md)). The PVs claim `1Gi` but NFS doesn't enforce it.
 Apps that run as root need the share settings in
 [NFS shares](./truenas.md#nfs-shares). Without them, writes fail and reads
 still work.
@@ -337,9 +333,6 @@ file or directory`.
 The nodes don't need `cifs-utils`: the driver's node pod runs `mount.cifs`
 itself, and the Debian 13 kernel has the `cifs` module.
 
-Live (2026-12-15): stash, a private app, mounts its credentialed share on
-`owl`.
-
 ## Bootstrap from zero
 
 The order to build the cluster on an empty Proxmox host. Steps in **bold**
@@ -399,7 +392,7 @@ are manual. Epic #19 removes them; each one links its issue.
    nightly backup first
    ([restore a volume](../runbooks/k8s-restore-volume-from-backup.md)).
 9. **`just platform`** (one pass; #26 confirms it). Its last
-   step installs the root Application and the private apps' Application, and
+   step installs the root Application and, if configured, the `private` one, and
    Argo CD then syncs every app. Wait for `kubectl get certificate -n default lan-wildcard` to
    show `Ready`, and for `kubectl -n argocd get applications` to show every
    app `Synced` and `Healthy`.

@@ -41,7 +41,7 @@ that builds the replacement cluster into the `default` workspaces.
   address and up to seven agents after it. A replacement takes the block the
   live instance doesn't use.
 * **The live instance** is set in its tfvars: every app (`apps_include`),
-  the private apps, and the Z-Wave stick (`zwave_agent`). Other instances run
+  any private apps, and the Z-Wave stick (`zwave_agent`). Other instances run
   only homepage.
 
 ## Consequences
