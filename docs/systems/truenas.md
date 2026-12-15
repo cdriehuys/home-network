@@ -38,11 +38,11 @@ share covers only its own dataset, not child datasets: a share's
 subdirectories are covered only if they aren't datasets of their own.
 `just nas-shares` prints the live settings.
 
-Live on 2026-12-08:
+Live on 2026-12-15:
 
 | Share (dataset) | Clients | Maproot | Hosts | Permissions | Covers |
 |-----------------|---------|---------|-------|-------------|--------|
-| `/mnt/Primary/applications` | k8s nodes | `root:wheel` | 192.168.1.5–.8 | 755, owned by root, no ACL | The private apps' data. `registry/` is unused. |
+| `/mnt/Primary/applications` | k8s nodes | `root:wheel` | 192.168.1.16–.18, `owl`'s nodes. A new instance's nodes are added at each cutover ([Make an instance live](./kubernetes.md#make-an-instance-live)). | 755, owned by root, no ACL | The private apps' data. `registry/` is unused. |
 | `/mnt/Primary/backups` | k8s nodes | none (root squashed) | any | 777 with ACL | `media-downloaders/`, the *arr apps' scheduled backups |
 | `/mnt/Primary/backups/proxmox` | Proxmox host | none (root squashed) | any | 777 with ACL. Files are written as uid 65534. | [Proxmox backups](./proxmox.md#backups) |
 | `/mnt/Primary/Media` | k8s nodes | `root` | any | 777 with ACL | Media for sonarr, radarr and sabnzbd |

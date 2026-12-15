@@ -10,7 +10,7 @@ name, and the data is copied into it while the app is stopped.
 ## Before you start
 
 * The app is down from step 2 until step 4 finishes, usually a few minutes.
-* Have the cluster's kubeconfig working (`TF_WORKSPACE` set to the instance, or unset for the cluster from before instances).
+* Have the cluster's kubeconfig working (`TF_WORKSPACE` set to the instance).
 * Pick the new PVC's name. It must differ from the old one. Use `<app>-config`,
   or `<app>-data` if that's taken. Sizes are whole GiB: round up.
 

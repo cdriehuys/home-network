@@ -7,9 +7,9 @@ Reference facts for Home Assistant (HA) and zwave-js-ui on the
   [apps/home-assistant](../../apps/home-assistant/) (HA plus a cloudflared
   sidecar) and [apps/zwave-js](../../apps/zwave-js/).
 * **URLs:**
-  * HA on the LAN: <https://homeassistant.proxy2.lan.qidux.com>. Outside the
+  * HA on the LAN: <https://homeassistant.apps.lan.qidux.com>. Outside the
     LAN, the Cloudflare tunnel serves the external URL.
-  * zwave-js-ui: <https://zwave.proxy2.lan.qidux.com>. It has its own login.
+  * zwave-js-ui: <https://zwave.apps.lan.qidux.com>. It has its own login.
     The session secret is generated and kept in the store
     (`.session-secret`), so a new store logs everyone out.
 * **Images,** pinned by digest:
@@ -23,7 +23,7 @@ Reference facts for Home Assistant (HA) and zwave-js-ui on the
   Upgrade zwave-js-ui first: HA's Z-Wave JS integration
   requires a minimum zwave-js-server version, and the HA release notes list
   the zwave-js-ui version that meets it.
-* **Pinned node:** `k8s-agent-1`. This is the cluster's only deliberate pin.
+* **Pinned node:** `owl-agent-1`. This is the cluster's only deliberate pin.
   See [Pinning](#pinning).
 
 ## Home Assistant
@@ -81,16 +81,14 @@ The stick is a Silicon Labs CP2102N (`10c4:ea60`) on the
 * **Mapping:** [metal/main.tf](../../metal/main.tf) defines a Proxmox USB
   resource mapping, `zwave-<instance>`, by vendor and product ID, on the
   instance that has the stick. The VM gets it through the `usb` block in
-  [metal/vms.tf](../../metal/vms.tf). The cluster from before instances has
-  its own mapping, `zwave`, on `k8s-agent-1`, made by its Terraform Cloud
-  state.
+  [metal/vms.tf](../../metal/vms.tf).
 * **Which VM:** `zwave_agent` in `metal/<instance>.tfvars`: the agent's
   number, or 0 for none. Only the live instance sets it
   ([Instances](./kubernetes.md#instances)).
 * **Privileges:** the `terraform@pve` token needs `Mapping.Audit`,
   `Mapping.Modify` and `Mapping.Use` ([metal/README](../../metal/README.md#proxmox-authentication)).
   Passing a raw host ID instead of a mapping needs `root@pam`.
-* **Check it on the node:** `just ssh k8s-agent-1`, then
+* **Check it on the node:** `just ssh owl-agent-1`, then
   `ls -l /dev/serial/by-id/`. Look for
   `usb-Silicon_Labs_CP2102N_…-if00-port0`. The name comes from the stick's
   serial number, so it's the same on any VM.
@@ -134,16 +132,12 @@ their own state, but HA can't control them.
    `usb` blocks of the old and new VMs should change. The Proxmox provider
    reboots each VM whose `usb` block changes, although the plan doesn't say
    so, so drain both first (`kubectl drain NEW --ignore-daemonsets --delete-emptydir-data`)
-   and uncordon them after. `qm set <id> --delete usb0` by hand doesn't
-   reboot.
+   and uncordon them after.
 
    **To another instance:** scale zwave-js to 0 on the old instance as in
    step 1, and take the stick off it first: `zwave_agent = 0` and
-   `just metal-provision` there. On the cluster from before instances, which
-   has no state to apply, remove it by hand:
-   `ssh root@pve.lan.qidux.com qm set <id> --delete usb0` for `k8s-agent-1`
-   (`just pve-vm k8s-agent-1` shows the ID). Then set `zwave_agent` on the
-   new instance and run both recipes there.
+   `just metal-provision` there. Then set `zwave_agent` on the new instance
+   and run both recipes there.
 
 3. **Check the device:** `just ssh NEW`, then `ls -l /dev/serial/by-id/`.
 

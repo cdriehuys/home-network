@@ -4,14 +4,14 @@ Reference facts for the k3s cluster, and the full order to build it from an
 empty Proxmox host. Commands live in the [`justfile`](../../justfile) and the
 READMEs next to the code; this page links to them.
 
-* **What:** k3s on four VMs on the [Proxmox host](./proxmox.md). It runs the
-  apps in [`apps/`](../../apps/) through Argo CD.
-* **API:** `https://192.168.1.5:6443` (the server VM). Kubeconfig:
-  `platform/.kubeconfig`, see [Kubeconfig](#kubeconfig).
-* **Ingress:** `*.proxy2.lan.qidux.com`, TLS from one wildcard certificate.
-  Argo CD is at <https://argocd.proxy2.lan.qidux.com>. Apps also answer on
-  `<app>.apps.lan.qidux.com`, the name every [instance](#instances) uses,
-  but this cluster's certificate doesn't cover it.
+* **What:** k3s on three VMs on the [Proxmox host](./proxmox.md): the live
+  [instance](#instances), `owl`. It runs the apps in [`apps/`](../../apps/)
+  through Argo CD.
+* **API:** `https://192.168.1.16:6443` (`owl-server`). Kubeconfig:
+  `platform/.kubeconfig.owl`, see [Kubeconfig](#kubeconfig).
+* **Ingress:** apps at `<app>.apps.lan.qidux.com` and homepage at
+  `apps.lan.qidux.com`, TLS from one wildcard certificate. Argo CD is at
+  <https://argocd.owl.lan.qidux.com>.
 * **Diagnostics:** `just k8s-report` collects the live facts on this page in
   one read-only run ([script](../../scripts/k8s-cluster-report.sh)), including
   certificate expiry, and the server's datastore size and compaction lag,
@@ -27,19 +27,9 @@ READMEs next to the code; this page links to them.
 
 | Layer | Directory | Makes | State |
 |-------|-----------|-------|-------|
-| Metal | [`metal/`](../../metal/) | VMs (OpenTofu), k3s (Ansible) | B2 `metal/terraform.tfstate` |
-| Platform | [`platform/`](../../platform/) | Cilium, Argo CD and its root Application, cert-manager, reflector, Proxmox CSI, SMB CSI driver, NFS volumes | B2 `platform/terraform.tfstate` |
+| Metal | [`metal/`](../../metal/) | VMs (OpenTofu), k3s (Ansible) | B2, per instance |
+| Platform | [`platform/`](../../platform/) | Cilium, Argo CD and its root Application, cert-manager, reflector, Proxmox CSI, SMB CSI driver, NFS volumes | B2, per instance |
 | Apps | [`apps/`](../../apps/) | One Argo CD Application per app (`apps/<name>.yaml`) and the app's manifests (`apps/<name>/`) | git, synced by Argo CD |
-
-The cluster on this page (`k8s-*`, .5–.8, `proxy2`) predates
-[instances](#instances). Its `metal`, `platform` and Argo CD Application
-state is in Terraform Cloud, and nothing runs against it: it's replaced by
-an instance, not moved ([ADR 0011](../decisions/0011-replace-dont-migrate-cluster.md), #27).
-It has no root Application: its Applications were made by an `apps/`
-Terraform stack, and each one syncs `apps/<name>/` from `HEAD`. So a change
-inside an app's directory reaches it, and new or changed `apps/<name>.yaml`
-files don't. Recipes run with `TF_WORKSPACE` unset use its kubeconfig,
-`platform/.kubeconfig`; `just metal` and `just platform` refuse to.
 
 ## Instances
 
@@ -106,8 +96,11 @@ still runs:
    any app that has a SealedSecret: without the controller, Argo CD can't
    sync those apps (`failed to discover server resources for group version
    bitnami.com/v1alpha1`). Remove the `private_apps_repo = ""` line when the
-   private apps move. Move app data and the Z-Wave stick as in #27. The
-   private apps' NFS share,
+   private apps move. Move each app's data with
+   [attach a kept volume](../runbooks/k8s-attach-kept-volume.md), after
+   scaling it to 0 with auto-sync off on the old instance, and the Z-Wave
+   stick as in [Move the Z-Wave stick](./home-assistant.md#move-the-z-wave-stick-to-another-node).
+   The private apps' NFS share,
    `/mnt/Primary/applications`, allows only listed hosts: add the new
    instance's IP block on the NAS first ([TrueNAS](./truenas.md)).
 2. Point the `apps` entry in `unbound_static_routes` at the new instance's
@@ -118,13 +111,13 @@ still runs:
 
 | VM | IP | vCPU | RAM | Disk | Role |
 |----|----|------|-----|------|------|
-| `k8s-server` | 192.168.1.5 | 2 | 4 GB | 40 GB | k3s server (control plane, SQLite datastore). Also runs pods: it has no taint. |
-| `k8s-agent-1` | 192.168.1.6 | 2 | 4 GB | 30 GB | k3s agent. Has the Z-Wave stick: the one deliberately pinned node ([Home Assistant](./home-assistant.md#pinning)). |
-| `k8s-agent-2` | 192.168.1.7 | 2 | 4 GB | 30 GB | k3s agent |
-| `k8s-agent-3` | 192.168.1.8 | 2 | 4 GB | 30 GB | k3s agent |
+| `owl-server` | 192.168.1.16 | 2 | 4 GB | 40 GB | k3s server (control plane, SQLite datastore). Tainted: runs no app pods. |
+| `owl-agent-1` | 192.168.1.17 | 2 | 4 GB | 30 GB | k3s agent. Has the Z-Wave stick: the one deliberately pinned node ([Home Assistant](./home-assistant.md#pinning)). |
+| `owl-agent-2` | 192.168.1.18 | 2 | 4 GB | 30 GB | k3s agent |
 
-Sizes are in [metal/vars.tf](../../metal/vars.tf). Proxmox IDs are in the
-[guests table](./proxmox.md#guests). All four are on the one Proxmox host, so
+Sizes are in [metal/vars.tf](../../metal/vars.tf), the agent count in
+`metal/owl.tfvars`. Proxmox IDs are in the
+[guests table](./proxmox.md#guests). All three are on the one Proxmox host, so
 there is no HA: one control-plane node, one disk.
 
 The code builds the server with a taint, so it runs only the control plane
@@ -133,35 +126,30 @@ It still gets 4 GB (`server_memory`): with 2 GB and no app pods, `k3s-server`
 on `owl` used about 1.5 GB after an agent rebooted, the kernel killed
 processes for memory and the API stopped answering. Changing
 `server_memory` reboots the server.
-The live `k8s-server` was built before that and differs until the cutover
-(#27).
 
 * **k3s:** `v1.36.7+k3s1`, pinned in
   [group_vars/all/k3s.yml](../../metal/group_vars/all/k3s.yml). Installed by
   the `k3s.orchestration` collection ([k3s-ansible](https://github.com/k3s-io/k3s-ansible))
-  1.3.0, pinned in [requirements.yml](../../requirements.yml). The live
-  cluster runs `v1.32.1+k3s1` until the cutover (#27).
+  1.3.0, pinned in [requirements.yml](../../requirements.yml).
 * **Certificate renewal:** a weekly timer on each node restarts k3s when any
   of its certificates (CAs aside) expires within 60 days, so k3s renews them
   ([ADR 0015](../decisions/0015-renew-k3s-certificates-by-restart.md),
-  [role](../../metal/roles/k3s-cert-renew/)). The live cluster doesn't have
-  it until the cutover (#27).
+  [role](../../metal/roles/k3s-cert-renew/)).
 * **Server args:** `--flannel-backend=none --disable-network-policy`, so Cilium
   can be the CNI. Until `just platform` installs Cilium, nodes stay `NotReady`.
   `--disable=local-storage` turns off k3s's `local-path` StorageClass, so
   `proxmox` is the only default ([Storage](#storage)).
   `--node-taint=CriticalAddonsOnly=true:NoExecute` keeps app pods on the
-  agents. The live server doesn't have it yet.
+  agents.
 * **OS:** Debian 13 from the Packer template ([how VMs are built](./proxmox.md#how-vms-are-built)),
   kept up to date as in [OS updates](#os-updates). Ansible also installs
   `nfs-common` and node_exporter ([site.yml](../../metal/site.yml)). No
-  Docker: k3s runs its own containerd. The live nodes were built from the
-  older Debian 12 template and stay on it until the cutover (#27).
+  Docker: k3s runs its own containerd.
 * **No swap:** the template has no swap partition. kubelet expects swap
   off, and without it a node under memory pressure evicts pods instead of
   slowing down. Each VM's RAM is set in [metal/vars.tf](../../metal/vars.tf).
-* **Live (2026-12-08):** all four nodes `Ready` on `v1.32.1+k3s1`, kernel
-  6.1.0-40, containerd 1.7.23-k3s2. Built 2025-10-28.
+* **Live (2026-12-15):** all three nodes `Ready` on `v1.36.7+k3s1`, Debian 13,
+  kernel 6.12.121. Built 2026-12-14.
 
 ## OS updates
 
@@ -181,9 +169,6 @@ The live `k8s-server` was built before that and differs until the cutover
   ([ADR 0011](../decisions/0011-replace-dont-migrate-cluster.md)).
 * **k3s itself** isn't an apt package, so neither path touches it. Its
   version is `k3s_version`.
-* **Live (2026-12-12):** the live nodes were built before site.yml turned
-  unattended-upgrades on. Their last package upgrade was at build time,
-  2025-10-28 (checked on `k8s-agent-3`).
 
 ## Platform components
 
@@ -191,17 +176,12 @@ The live `k8s-server` was built before that and differs until the cutover
 |-----------|---------|--------------|-------|
 | Cilium | chart 1.20.5 | [platform/main.tf](../../platform/main.tf) | CNI. Namespace `cilium`, 1 operator replica, Prometheus metrics on. |
 | Argo CD | chart `argo-cd` 10.20.9 (v3.6.6) | [platform/main.tf](../../platform/main.tf) | Namespace `argocd`. Server runs `--insecure`; TLS ends at the ingress. The chart adds NetworkPolicies for Argo CD's pods, which Cilium enforces; `argocd-server` accepts traffic from anywhere. The root Application `root` comes from chart `argocd-apps` 2.0.10 ([platform/apps.tf](../../platform/apps.tf)); see [Apps](#apps). |
-| cert-manager | v1.21.3 | [platform/cert-manager.tf](../../platform/cert-manager.tf) | ClusterIssuers `letsencrypt-production` and `letsencrypt-staging`, Cloudflare DNS-01. They and the wildcard Certificate come from the local chart [platform/charts/certificates](../../platform/charts/certificates/) (release `certificates` in `cert-manager`). Issues `lan-wildcard-tls` in `default` for `proxy2.lan.qidux.com` and `*.proxy2.lan.qidux.com`. |
+| cert-manager | v1.21.3 | [platform/cert-manager.tf](../../platform/cert-manager.tf) | ClusterIssuers `letsencrypt-production` and `letsencrypt-staging`, Cloudflare DNS-01. They and the wildcard Certificate come from the local chart [platform/charts/certificates](../../platform/charts/certificates/) (release `certificates` in `cert-manager`). Issues `lan-wildcard-tls` in `default` for `apps.lan.qidux.com`, the instance's own domain, and `*.` of each. |
 | reflector | 10.0.81 | [platform/cert-manager.tf](../../platform/cert-manager.tf) | Copies `default/lan-wildcard-tls` into other namespaces, using annotations the Certificate's `secretTemplate` ([wildcard-certificate.yaml](../../platform/charts/certificates/templates/wildcard-certificate.yaml)) puts on the source. It creates the `argocd` copy itself (auto-reflection) whenever the source appears or changes. App namespaces ask for their copies in their manifests; `reflection-allowed` permits that. A namespace without a filled copy gets Traefik's self-signed default certificate. |
 | sealed-secrets | chart 2.17.0 | Argo CD app [apps/sealed-secrets](../../apps/sealed-secrets/) | Controller `sealed-secrets` in `kube-system`, not the chart's usual `sealed-secrets-controller`, so `kubeseal` needs `--controller-name sealed-secrets`. Chart repo is `https://bitnami.github.io/sealed-secrets`. Key renewal is off; the keys are backed up ([Sealing keys](#sealing-keys)). |
-| Traefik | 3.7.19 (chart 40.1.8+up40.1.0), chosen by k3s | k3s built-in, values in [metal/manifests/traefik-config.yaml](../../metal/manifests/traefik-config.yaml) | The only IngressClass. servicelb exposes ports 80 and 443 on all four node IPs (.5–.8). Port 80 redirects every request to HTTPS (301 for GET, 308 for other methods). See [Traefik settings](#traefik-settings). |
+| Traefik | 3.7.19 (chart 40.1.8+up40.1.0), chosen by k3s | k3s built-in, values in [metal/manifests/traefik-config.yaml](../../metal/manifests/traefik-config.yaml) | The only IngressClass. servicelb exposes ports 80 and 443 on every node IP. Port 80 redirects every request to HTTPS (301 for GET, 308 for other methods). See [Traefik settings](#traefik-settings). |
 | csi-driver-smb | chart 1.20.4 | [platform/storage.tf](../../platform/storage.tf) | Namespace `kube-system`: one controller, plus a node pod on every node. Static PVs only, no StorageClass. See [SMB shares](#smb-shares). |
 | Proxmox CSI | chart `proxmox-csi-plugin` 0.5.17 (v0.23.0) | [platform/storage.tf](../../platform/storage.tf) | Namespace `csi-proxmox`: one controller, plus a node pod on every node. Makes the default StorageClass `proxmox`. Its Proxmox token comes from metal/ ([Proxmox CSI](#proxmox-csi)). |
-
-The live cluster runs older releases until the cutover (#27): Cilium 1.17.0,
-`argo-cd` 7.6.9 (v2.12.4), cert-manager v1.17.2, reflector v9.1.37 and
-Traefik 2.11.18 (chart 27.0.201+up27.0.2). csi-driver-smb was installed on
-2026-12-08; the others on 2025-10-28.
 
 ### Traefik settings
 
@@ -215,9 +195,7 @@ k3s installs Traefik itself. Its chart values are overridden by the
 * **Without Ansible** (it reads the SSH key from `metal/` outputs):
   `kubectl apply -f metal/manifests/traefik-config.yaml` gives the same
   result. Run `just metal-configure` later so the file is also on the server.
-  Not on the live cluster: its Traefik v2 chart uses `ports.web.redirectTo`
-  and ignores the v3 keys in the file, so the redirect would stop.
-* **Check:** `curl -sI http://argocd.proxy2.lan.qidux.com` returns `308` (a HEAD request) with
+* **Check:** `curl -sI http://argocd.owl.lan.qidux.com` returns `308` (a HEAD request) with
   an `https://` `Location`. Every Ingress needs a `tls:` block, because port 80
   only redirects.
 * **On a k3s update:** the new k3s may bring a new Traefik chart. Check the
@@ -253,7 +231,7 @@ how it's backed up is in the [service inventory](../inventory/services.md).
 
 | App | Namespace | Volumes | Notes |
 |-----|-----------|---------|-------|
-| homepage | `homepage` | none | Helm chart wrapper. At `proxy2.lan.qidux.com`. |
+| homepage | `homepage` | none | Helm chart wrapper. At `apps.lan.qidux.com`. |
 | sonarr, radarr | `media` | `proxmox` config, NFS media and backups | |
 | prowlarr | `media` | `proxmox` config, NFS backups | |
 | sabnzbd | `media` | `proxmox` config, NFS media and backups | |
@@ -263,6 +241,20 @@ how it's backed up is in the [service inventory](../inventory/services.md).
 | zwave-js | `home-assistant` | `proxmox` store, the USB stick | Pinned to the node labelled `home-network/zwave-stick=true`. See [Home Assistant](./home-assistant.md#pinning). |
 
 `apps/whoami` has manifests but no Application.
+
+**Links between apps** are set in each app's UI and stored on its volume,
+not in git. They use in-cluster service names, so they keep working on any
+instance:
+
+| App | Reaches | At |
+|-----|---------|----|
+| sonarr, radarr | sabnzbd (download client) | `http://sabnzbd:80` |
+| prowlarr | sonarr, radarr (synced indexers) | `http://sonarr`, `http://radarr`; tells them to call back at `http://prowlarr` |
+| prowlarr | whisparr, a private app | `http://whisparr.private`; tells it to call back at `http://prowlarr.media` |
+| whisparr | sabnzbd | `http://sabnzbd.media:80` |
+
+A link through an ingress name would break while apps move between
+instances.
 
 Argo CD also has the Application `private`, which isn't in `apps/`. It
 deploys two private apps from `k8s/` in a private repository, which has its
@@ -345,9 +337,8 @@ file or directory`.
 The nodes don't need `cifs-utils`: the driver's node pod runs `mount.cifs`
 itself, and the Debian 13 kernel has the `cifs` module.
 
-Live (2026-12-08): a test pod mounted a temporary credentialed share, wrote
-and read a file, then read it again after moving from `k8s-agent-3` to
-`k8s-server`.
+Live (2026-12-15): stash, a private app, mounts its credentialed share on
+`owl`.
 
 ## Bootstrap from zero
 
@@ -465,8 +456,8 @@ only at startup. It seals new secrets with the newest key.
 
 ## Kubeconfig
 
-* `platform/.kubeconfig.<pet>` for each [instance](#instances), and
-  `platform/.kubeconfig` for the cluster from before them, is the k3s admin config (`/etc/rancher/k3s/k3s.yaml`)
+* `platform/.kubeconfig.<pet>` for each [instance](#instances) is the k3s
+  admin config (`/etc/rancher/k3s/k3s.yaml`)
   with `127.0.0.1` replaced by the server IP
   ([download-kubeconfig.yml](../../metal/download-kubeconfig.yml)). It's in
   `.gitignore`.
@@ -485,18 +476,16 @@ only at startup. It seals new secrets with the newest key.
 * Ansible writes it as `token:` in `/etc/rancher/k3s/config.yaml` on the
   server (mode `600`, `k3s_server_config_mode`), and as `K3S_TOKEN` in
   `/etc/systemd/system/k3s-agent.service.env` on agents. Agents use it every
-  time they start, not only to join. The live cluster's server has it in
-  `/etc/systemd/system/k3s.service.env` instead, until the cutover (#27).
+  time they start, not only to join.
 * Make a new one with `openssl rand -hex 32`.
-* Rotated on 2026-12-08. A backup of `k8s-server` from before then needs the
-  old token, `change-me-later`, to start. It's in git history.
+* Rotated on 2026-12-08.
 
 ### Rotate it
 
 The server's data is encrypted with the token, so do these in order. If you
 restart the server with the new token before step 2, it won't start.
 
-1. Make sure the Proxmox backup of `k8s-server` is recent.
+1. Make sure the Proxmox backup of the server VM (`<pet>-server`) is recent.
 2. On the server: `sudo k3s token rotate --token <old> --new-token <new>`.
 3. Put the new token in the vault: `ansible-vault edit metal/group_vars/all/vault.yml`.
 4. Write it to the nodes. From `metal/`, with the key from
@@ -518,7 +507,7 @@ restart the server with the new token before step 2, it won't start.
 7. Check: rerun step 4 with `--check`. Every host should say `SUCCESS`, not
    `CHANGED`. `site.yml --check` doesn't work: the k3s role fails in check
    mode. The old token should now get a 401:
-   `curl -sk -o /dev/null -w '%{http_code}' -u node:<old> https://192.168.1.5:6443/v1-k3s/config`.
+   `curl -sk -o /dev/null -w '%{http_code}' -u node:<old> https://<server IP>:6443/v1-k3s/config`.
 
 ## Quirks
 
@@ -542,22 +531,22 @@ restart the server with the new token before step 2, it won't start.
 * **`letsencrypt-staging` is for debugging issuance.** It has no useful
   rate limits, but browsers and the `argocd` CLI don't trust it. Set
   `cert_issuer` to it only while issuance fails.
-* **zwave-js is pinned to the Z-Wave stick's node.** Draining `k8s-agent-1`
+* **zwave-js is pinned to the Z-Wave stick's node.** Draining `owl-agent-1`
   leaves it `Pending`. To move the stick, follow
   [Move the Z-Wave stick](./home-assistant.md#move-the-z-wave-stick-to-another-node).
 * **Client certificates expire after a year,** and k3s renews them only
-  when it starts: within 120 days of expiry (90 on the live `v1.32.1`). Nothing
-  restarted k3s between 2025-10-28 and 2026-10-28, so every client
+  when it starts: within 120 days of expiry. On the cluster before `owl`,
+  nothing restarted k3s between 2025-10-28 and 2026-10-28, so every client
   certificate expired and the kubeconfig got `Unauthorized`. Apps kept
   serving. The fix is in
   [Kubernetes: kubectl gets Unauthorized](../runbooks/k8s-unauthorized.md).
-  The live certificates expire 2027-12-07. On clusters built from `metal/`,
-  a weekly timer renews them ([Topology](#topology)).
+  Clusters built from `metal/` have a weekly timer that renews them
+  ([Topology](#topology)).
 * **kine's compaction can stop without an error.** k3s keeps its state in
   `/var/lib/rancher/k3s/server/db/state.db`. Healthy, kine compacts every 5
   minutes, logs a `COMPACT` line for each pass (`journalctl -u k3s`), and
-  stays about 1,000 revisions behind, which it keeps on purpose. On the live
-  cluster it stopped for about 76 days before 2026-12-07: no `COMPACT` lines,
+  stays about 1,000 revisions behind, which it keeps on purpose. On the
+  cluster before `owl` it stopped for about 76 days before 2026-12-07: no `COMPACT` lines,
   a lag of 5.6 million revisions, a 15.7 GB file and slow queries. Why it
   stopped is unknown; the journal from then is gone. A restart starts it
   again, but first works through the backlog, which took an hour. `just
@@ -567,15 +556,6 @@ restart the server with the new token before step 2, it won't start.
   It takes under a second, because it copies only the live rows (about
   2,000, 14 MB):
   [Kubernetes: shrink the datastore](../runbooks/k8s-vacuum-datastore.md).
-* **The server runs workloads.** That's why it has 4 GB of RAM: with 2 GB,
-  k3s ran out of memory on restart.
-* **cilium-operator has restarted about 6,500 times,** likely from losing its
-  leader lease while the API was slow. It was stable after the restart.
-* **Use `kubectl-1.32` against the live cluster.** The devcontainer's
-  `kubectl` follows `k3s_version` and is more than one minor version ahead of
-  the live cluster's v1.32. The devcontainer also has `kubectl-1.32` for it,
-  until the cutover (#27).
 * **Harmless warnings:** `InvalidDiskCapacity` and
-  `PossibleMemoryBackedVolumesOnDisk` on every node, and image GC on
-  `k8s-server` failing to free space. The wildcard certificate and both
+  `PossibleMemoryBackedVolumesOnDisk` on every node. The wildcard certificate and both
   ClusterIssuers are `Ready`.

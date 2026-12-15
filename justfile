@@ -288,9 +288,8 @@ tofu dir *args:
     shift
     tofu -chdir="{{ dir }}" "$@"
 
-# Every instance is a named workspace with its own tfvars (ADR 0016). The
-# cluster from before that has no state in B2, so nothing may run against the
-# default workspace.
+# Every instance is a named workspace with its own tfvars (ADR 0016), so
+# nothing may run against the default workspace.
 [private]
 _instance:
     #!/usr/bin/env bash

@@ -7,9 +7,8 @@ metadata:
 
 spec:
   rules:
-    # The same app on both domains until the proxy2 cluster is replaced (#27).
-    - host: &host zwave.proxy2.lan.qidux.com
-      http: &http
+    - host: &host zwave.apps.lan.qidux.com
+      http:
         paths:
           - path: /
             pathType: Prefix
@@ -18,11 +17,8 @@ spec:
                 name: zwave-js
                 port:
                   name: http
-    - host: &apps_host zwave.apps.lan.qidux.com
-      http: *http
 
   tls:
     - hosts:
         - *host
-        - *apps_host
       secretName: lan-wildcard-tls

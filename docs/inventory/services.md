@@ -48,7 +48,7 @@ Static addresses for the k3s VMs and the Proxmox host are listed in the
 | sabnzbd | k8s | `media` | Config: `proxmox` volume. Media: NFS `/mnt/Primary/Media`. | Config: B2, from the app's built-in backup job; also Proxmox nightly. Media: No. | |
 | *arr app backups | k8s | `media` | NFS `/mnt/Primary/backups/media-downloaders`, mounted at `/backups` in sonarr, radarr, prowlarr and sabnzbd | B2 | Restore one from the app's own backup settings |
 | homepage | k8s | `homepage` | None | Nothing to back up | |
-| sealed-secrets | k8s | `kube-system` | Signing keys, in the k3s datastore on `k8s-server` | Proxmox nightly only | Key backup (#23) |
+| sealed-secrets | k8s | `kube-system` | Signing keys, in the k3s datastore on the server | `sealed-secrets-keys.json` in the password manager ([Sealing keys](../systems/kubernetes.md#sealing-keys)); also Proxmox nightly | |
 | magic-mirror | k8s | `magic-mirror` | None. Config is in git, secrets are SealedSecrets. | Rebuilt from code | |
 | home-assistant | k8s | `home-assistant` | State: `proxmox` volume. `configuration.yaml` in git. Tunnel token: SealedSecret. | State: B2, from HA's automatic backups to NFS `/mnt/Primary/backups/home-assistant`; also Proxmox nightly. | |
 | zwave-js | k8s | `home-assistant` | Store: `proxmox` volume. Network keys: SealedSecret. Network: on the stick. | Proxmox nightly. The keys are in git, sealed. | |
@@ -65,8 +65,6 @@ Static addresses for the k3s VMs and the Proxmox host are listed in the
   prowlarr and sabnzbd also write their own scheduled backups to NFS. zwave-js
   and the private apps' config have only the nightly backup of whichever VM
   their disk is attached to.
-* **The sealed-secrets key can only come back with the `k8s-server` VM.** A
-  rebuilt cluster can't decrypt old SealedSecrets without it (#23).
 * **B2 is a mirror, not a history.** The task runs in `SYNC` mode, so a file
   deleted or corrupted on the NAS is deleted or overwritten in B2 at the next
   run, unless the bucket keeps old versions. TODO: check the B2 bucket's

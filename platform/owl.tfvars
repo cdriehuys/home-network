@@ -5,11 +5,7 @@
 # failed issuance, then back.
 cert_issuer = "letsencrypt-production"
 
-# Only homepage, so nothing that acts on the outside world runs next to the
-# live instance. For the instance that goes live: "*.yaml".
+# owl is the live instance: every app in apps/, and the private apps from
+# local.auto.tfvars.
 # TF_VAR_apps_revision=<branch> tests Applications that aren't merged yet.
-apps_include = "{homepage.yaml,sealed-secrets.yaml,magic-mirror.yaml,sonarr.yaml,radarr.yaml,prowlarr.yaml,sabnzbd.yaml,home-assistant.yaml,zwave-js.yaml}"
-
-# No private apps, even when local.auto.tfvars sets them. Remove this line on
-# the instance that goes live.
-private_apps_repo = ""
+apps_include = "*.yaml"

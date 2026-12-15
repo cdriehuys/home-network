@@ -13,7 +13,7 @@ the safety net against a mistaken removal ([Proxmox CSI](../systems/kubernetes.m
 * A detached disk isn't in any backup. Once you delete it, its data is gone.
 * If the volume might be wanted again, keep it, or get it back first (see
   below).
-* Have the cluster's kubeconfig working (`TF_WORKSPACE` set to the instance, or unset for the cluster from before instances), and root SSH to `pve.lan.qidux.com`.
+* Have the cluster's kubeconfig working (`TF_WORKSPACE` set to the instance), and root SSH to `pve.lan.qidux.com`.
 
 ## Steps
 

@@ -25,7 +25,7 @@ code; this page links to them.
 | NIC | Onboard Intel (`enp0s31f6`) | Only bridge port of `vmbr0` |
 | GPU | Intel HD 530 (onboard) | Used by the host console |
 | GPU | NVIDIA GTX 980 Ti (`01:00`) | Passed through to the Plex VM |
-| USB | Silicon Labs CP210x (`10c4:ea60`), the Z-Wave stick | Resource mapping `zwave`, passed through to `k8s-agent-1` by Terraform ([how](./home-assistant.md#usb-passthrough)) |
+| USB | Silicon Labs CP210x (`10c4:ea60`), the Z-Wave stick | Resource mapping `zwave-owl`, passed through to `owl-agent-1` by OpenTofu ([how](./home-assistant.md#usb-passthrough)) |
 
 ## Requirements for a rebuild
 
@@ -37,13 +37,13 @@ The code assumes all of these. Changing one means changing the linked code.
 | A TLS certificate that clients trust. Packer and Terraform verify it. | Packer [source](../../metal/packer/debian.source.pkr.hcl) (`insecure_skip_tls_verify = false`) |
 | Storage IDs `local` (ISOs, CT templates) and `local-lvm` (guest disks). The installer creates both on an ext4/LVM install. A ZFS install names it `local-zfs` instead. | Packer source |
 | Bridge `vmbr0` on 192.168.1.0/24, gateway 192.168.1.1 | vms.tf, Packer source |
-| The router's DHCP range is .32–.250. Below it, two IP blocks for [cluster instances](./kubernetes.md#instances), kept free: A (.16–.23) and B (.24–.31). .63 for the host, which is inside the DHCP range (#61). The cluster from before instances uses .5–.8 until it's replaced (#27). Static elsewhere: .1 (router), .2 and .3 (DNS Pis). | [metal/vars.tf](../../metal/vars.tf) (`first_ip`'s validation), [scripts/new-instance.py](../../scripts/new-instance.py), `metal/<instance>.tfvars` |
+| The router's DHCP range is .32–.250. Below it, two IP blocks for [cluster instances](./kubernetes.md#instances), kept free: A (.16–.23) and B (.24–.31). .63 for the host, which is inside the DHCP range (#61). Static elsewhere: .1 (router), .2 and .3 (DNS Pis). | [metal/vars.tf](../../metal/vars.tf) (`first_ip`'s validation), [scripts/new-instance.py](../../scripts/new-instance.py), `metal/<instance>.tfvars` |
 | CPU supports `x86-64-v2-AES` | vms.tf, Packer source |
 | Root SSH from the workstation, key in the SSH agent | [metal/main.tf](../../metal/main.tf) (provider `ssh` block) |
 | `terraform@pve` user, `Terraform` role (including `Mapping.*` for the Z-Wave stick, and `Realm.AllocateUser` and `Permissions.Modify` for the CSI user) and API token | [metal/README.md](../../metal/README.md#proxmox-authentication) |
 | `kubernetes-csi-<instance>@pve` user, `CSI-<instance>` role and token `csi-<instance>`, one set per cluster instance. OpenTofu makes them; nothing to do by hand. | [metal/csi.tf](../../metal/csi.tf), read by [platform/storage.tf](../../platform/storage.tf) |
 | The build VM can reach the workstation on TCP 8100 (Packer's HTTP server serves the preseed) | Packer source, [packer README](../../metal/packer/README.md#packer-http-server-connection) |
-| B2 bucket `cdriehuys-homelab-tofu-state`, with its key and the state passphrase in `.env` ([Backblaze B2](./backblaze-b2.md#opentofu-state-bucket)). `metal/` state holds the VM provisioning key. The current production cluster's state is in Terraform Cloud org `cdriehuys-lan` (workspace tagged `homelab`), and stays there until that cluster is replaced ([ADR 0011](../decisions/0011-replace-dont-migrate-cluster.md)). | [metal/main.tf](../../metal/main.tf) (`backend "s3"`) |
+| B2 bucket `cdriehuys-homelab-tofu-state`, with its key and the state passphrase in `.env` ([Backblaze B2](./backblaze-b2.md#opentofu-state-bucket)). `metal/` state holds the VM provisioning key. | [metal/main.tf](../../metal/main.tf) (`backend "s3"`) |
 | The template named by `vm_template` exists before `tofu apply` | [metal/vars.tf](../../metal/vars.tf), `metal/<instance>.tfvars`. vms.tf fails with a message listing the templates that exist. |
 
 ## Bootstrap from bare metal
@@ -98,29 +98,30 @@ The `pve` volume group has 16 GB unallocated. Swap is an 8 GB LV.
 | ID | Name | Kind | vCPU | RAM | Disk | Made by | Notes |
 |----|------|------|------|-----|------|---------|-------|
 | 107 | `debian-13.8.0-amd64-netinst-2026-12-12T18-27-23` | VM template | 2 | 2 GB | 10 GB | Packer | The `vm_template` default, which `just new-instance` writes into new instances. |
-| 100, 104–106, 112 | `debian-12.7.0-…`, `debian-13.8.0-…` | VM template | 2 | 2 GB | 10 GB | Packer | No instance names them; 112 is what the live k3s VMs were cloned from. Deleting unused templates is #56. |
+| 100, 104–106, 112 | `debian-12.7.0-…`, `debian-13.8.0-…` | VM template | 2 | 2 GB | 10 GB | Packer | No instance names them. Deleting unused templates is #56. |
 | 101 | Plex | VM | 4 | 4 GB | 32 GB | Hand (2023, Debian 11 ISO) | GTX 980 Ti passthrough. Ansible adoption is #1. |
-| 113 | k8s-agent-1 | VM | 2 | 4 GB | 30 GB | Terraform | .6. Z-Wave stick passthrough, through the `zwave` mapping made by its Terraform Cloud state. |
-| 114 | k8s-server | VM | 2 | 4 GB | 40 GB | Terraform | .5. Needs 4 GB ([why](./kubernetes.md#quirks)). |
-| 115 | k8s-agent-3 | VM | 2 | 4 GB | 30 GB | Terraform | .8 |
-| 116 | k8s-agent-2 | VM | 2 | 4 GB | 30 GB | Terraform | .7 |
+| 108 | owl-server | VM | 2 | 4 GB | 40 GB | OpenTofu | .16. Needs 4 GB ([why](./kubernetes.md#topology)). |
+| 103 | owl-agent-1 | VM | 2 | 4 GB | 30 GB | OpenTofu | .17. Z-Wave stick passthrough. |
+| 102 | owl-agent-2 | VM | 2 | 4 GB | 30 GB | OpenTofu | .18 |
 
-All guests start on boot. `nas` also holds backups, from 2026-12-08, of IDs
-102–111, guests that don't exist on the host. The backup job doesn't prune
-them; delete them by hand when they aren't wanted.
+All guests start on boot. `nas` also holds backups of guests that don't
+exist on the host: containers 102–107, 110 and 111, and VMs 109 and
+113–118. The backup job doesn't prune them; delete them by hand when they
+aren't wanted. Backups of VM 108 from before 2026-12-14 are of an older
+guest; the job prunes them along with `owl-server`'s.
 
 ### Capacity
 
 | | vCPU | RAM | Disk (provisioned) |
 |---|---|---|---|
 | Host | 8 threads | 32 GB | 338 GB thin pool |
-| Allocated now (2026-12-08) | 12 | 20 GB | 182 GB, 37% of the pool used |
-| One more k3s cluster (#19) | +8 | +14 GB | +130 GB |
+| Allocated now (2026-12-15) | 10 | 16 GB | 206 GB, 24% of the pool used |
+| A replacement instance next to `owl` | +6 | +12 GB | +100 GB, plus app volumes it creates |
 
-**RAM is the limit.** On 2026-12-08 the host had 11 GB available and 2.3 GB
-of swap in use. With the green cluster added, 34 GB is allocated on a 32 GB host (Plex
-included). Both clusters can run side by side only briefly, until the cutover
-deletes the old one (#27).
+**RAM is the limit.** On 2026-12-15 the host had 14 GB available and 1 GB
+of swap in use. A replacement instance the size of `owl` brings the
+allocation to 28 GB of 32, so two instances can run side by side only
+briefly, while apps move ([Make an instance live](./kubernetes.md#make-an-instance-live)).
 If more room is needed later, the board has 4 DDR4 slots. vCPU overcommit is
 fine at this load.
 

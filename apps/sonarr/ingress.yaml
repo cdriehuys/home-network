@@ -5,9 +5,8 @@ metadata:
 
 spec:
   rules:
-    # The same app on both domains until the proxy2 cluster is replaced (#27).
-    - host: sonarr.proxy2.lan.qidux.com
-      http: &http
+    - host: sonarr.apps.lan.qidux.com
+      http:
         paths:
           - path: /
             pathType: Prefix
@@ -16,11 +15,8 @@ spec:
                 name: sonarr
                 port:
                   name: http
-    - host: sonarr.apps.lan.qidux.com
-      http: *http
 
   tls:
     - hosts:
-        - sonarr.proxy2.lan.qidux.com
         - sonarr.apps.lan.qidux.com
       secretName: lan-wildcard-tls
