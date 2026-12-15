@@ -87,15 +87,27 @@ And these mark the live instance:
   hides any LAN host with the same name, so check that no LAN host has the
   pet's name (`just new-instance` prints the check and the entry).
 * `metal-configure` limits Ansible to the instance's VMs.
+* `just tofu` doesn't pass the instance's tfvars. Give
+  `-var-file=<pet>.tfvars` to every `plan`, `apply` and `destroy`, and again
+  when applying a saved plan: tofu still loads `local.auto.tfvars`, whose
+  `private_apps_repo` differs from the plan's on any instance that isn't
+  live, and the apply stops with `Value saved in the plan file for variable
+  "private_apps_repo" is different from the one given to the current command`.
 
 ### Make an instance live
 
 DNS decides which instance users reach. To switch, while the other instance
 still runs:
 
-1. On the new instance, set `apps_include = "*.yaml"`, remove the
-   `private_apps_repo = ""` line, and apply `platform`. Move app data and
-   the Z-Wave stick as in #27. The private apps' NFS share,
+1. On the new instance, add apps to `apps_include` as they move, as a brace
+   glob such as `"{homepage.yaml,sealed-secrets.yaml,magic-mirror.yaml}"`,
+   until it's `"*.yaml"`, and apply `platform` each time. Restore the
+   [sealing keys](#restore) first, and include `sealed-secrets.yaml` before
+   any app that has a SealedSecret: without the controller, Argo CD can't
+   sync those apps (`failed to discover server resources for group version
+   bitnami.com/v1alpha1`). Remove the `private_apps_repo = ""` line when the
+   private apps move. Move app data and the Z-Wave stick as in #27. The
+   private apps' NFS share,
    `/mnt/Primary/applications`, allows only listed hosts: add the new
    instance's IP block on the NAS first ([TrueNAS](./truenas.md)).
 2. Point the `apps` entry in `unbound_static_routes` at the new instance's
