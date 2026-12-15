@@ -56,7 +56,7 @@ Static addresses for the k3s VMs and the Proxmox host are listed in the
 | DNS (unbound) | Pi | `ns1`, `ns2` | None. Config from Ansible ([dns.yml](../../provisioning/dns.yml)). | Rebuilt from code | |
 | Tailscale | Pi | `ns1`, `ns2` | None | Rebuilt from code | |
 | Magic Mirror kiosk and `mm-controller` | Pi | `bedmirror` | None. Config from Ansible ([magic-mirror.yml](../../provisioning/magic-mirror.yml)). | Rebuilt from code | Home Assistant calls `mm-controller` directly on port 8080 |
-| Plex | Proxmox VM 101 | `Plex` | Config on its guest disk. Media from the NAS (not checked). | Config: Proxmox nightly. Media: No. | Made by hand. Adopt with Ansible (#1). |
+| [Plex](../systems/plex.md) | Proxmox VM 101 | `Plex` | Config on its guest disk. Media: NFS `/mnt/Primary/Media`. | Config: Proxmox nightly. Media: No. | Made by hand. Adopt with Ansible (#1). |
 | Proxmox guest backups | NAS | `freenas` | NFS `/mnt/Primary/backups/proxmox` | B2 | [Restore a volume](../runbooks/k8s-restore-volume-from-backup.md) |
 
 ## Gaps
