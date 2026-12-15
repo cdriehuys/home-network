@@ -6,9 +6,9 @@
 # scripts/k3s-datastore-report.sh.
 #
 # Usage: `just k8s-report`, or from the repo:
-#   KUBECONFIG=platform/.kubeconfig sh scripts/k8s-cluster-report.sh > report.txt
+#   KUBECONFIG=platform/.kubeconfig.<instance> sh scripts/k8s-cluster-report.sh > report.txt
 
-: "${KUBECONFIG:=platform/.kubeconfig}"
+: "${KUBECONFIG:?Set KUBECONFIG to platform/.kubeconfig.<instance>}"
 export KUBECONFIG
 
 section() { printf '\n===== %s =====\n' "$1"; }

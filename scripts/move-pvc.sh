@@ -23,7 +23,7 @@
 
 set -euo pipefail
 
-: "${KUBECONFIG:=platform/.kubeconfig}"
+: "${KUBECONFIG:?Set KUBECONFIG to platform/.kubeconfig.<instance>}"
 export KUBECONFIG
 COPY_IMAGE="busybox:1.37"
 

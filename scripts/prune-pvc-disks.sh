@@ -15,11 +15,11 @@
 # Deleted disks are gone for good; they aren't in any backup once detached.
 #
 # Usage: `just k8s-prune-volumes [--delete]`, or from the repo:
-#   KUBECONFIG=platform/.kubeconfig bash scripts/prune-pvc-disks.sh [--delete]
+#   KUBECONFIG=platform/.kubeconfig.<instance> bash scripts/prune-pvc-disks.sh [--delete]
 
 set -euo pipefail
 
-: "${KUBECONFIG:=platform/.kubeconfig}"
+: "${KUBECONFIG:?Set KUBECONFIG to platform/.kubeconfig.<instance>}"
 export KUBECONFIG
 PVE="${PVE:-root@pve.lan.qidux.com}"
 DRIVER="csi.proxmox.sinextra.dev"

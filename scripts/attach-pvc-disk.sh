@@ -17,12 +17,12 @@
 #   * the PVC exists and is already bound.
 #
 # Usage: `just k8s-attach-volume <namespace> <pvc> <disk>`, or from the repo:
-#   KUBECONFIG=platform/.kubeconfig bash scripts/attach-pvc-disk.sh <namespace> <pvc> <disk>
+#   KUBECONFIG=platform/.kubeconfig.<instance> bash scripts/attach-pvc-disk.sh <namespace> <pvc> <disk>
 # <disk> is the volume name, such as vm-9999-pvc-a4da3673-dddb-4410-97c3-6122b0229efa.
 
 set -euo pipefail
 
-: "${KUBECONFIG:=platform/.kubeconfig}"
+: "${KUBECONFIG:?Set KUBECONFIG to platform/.kubeconfig.<instance>}"
 export KUBECONFIG
 PVE="${PVE:-root@pve.lan.qidux.com}"
 DRIVER="csi.proxmox.sinextra.dev"

@@ -7,9 +7,9 @@ workspace := env("TF_WORKSPACE", "")
 # The instance's <workspace>.tfvars, in the stack directory.
 var_file := "-var-file=" + workspace + ".tfvars"
 # Written by metal-fetch-kubeconfig, read by platform/ and the k8s recipes.
-# Unset TF_WORKSPACE means the cluster from before instances had names, until
-# it's replaced (#27).
-kubeconfig := if workspace == "" { "platform/.kubeconfig" } else { "platform/.kubeconfig." + workspace }
+# Every recipe that uses it depends on _instance, which refuses an unset
+# TF_WORKSPACE.
+kubeconfig := "platform/.kubeconfig." + workspace
 
 # Show available recipes
 default:
@@ -85,7 +85,7 @@ metal-os-update: _instance
 
 # Fetch the Kubernetes config file
 [group('metal')]
-metal-fetch-kubeconfig:
+metal-fetch-kubeconfig: _instance
     #!/usr/bin/env bash
     set -euf
 
@@ -182,7 +182,7 @@ platform: _instance metal-fetch-kubeconfig
 
 # Reset the initial Argo CD password
 [group('platform')]
-reset-initial-argocd-password: metal-fetch-kubeconfig
+reset-initial-argocd-password: _instance metal-fetch-kubeconfig
     #!/usr/bin/env bash
     set -euf
 
@@ -199,7 +199,7 @@ reset-initial-argocd-password: metal-fetch-kubeconfig
 
 # Check Home Assistant's configuration.yaml with the deployed HA version
 [group('apps')]
-ha-check-config:
+ha-check-config: _instance
     #!/usr/bin/env bash
     set -euo pipefail
     export KUBECONFIG={{ kubeconfig }}
@@ -220,7 +220,7 @@ ha-check-config:
 
 # Collect Kubernetes cluster and datastore facts into a report file (read-only)
 [group('k8s')]
-k8s-report out='k8s-report.txt':
+k8s-report out='k8s-report.txt': _instance
     #!/usr/bin/env bash
     set -uo pipefail
     KUBECONFIG={{ kubeconfig }} sh scripts/k8s-cluster-report.sh > {{ out }}
@@ -245,17 +245,17 @@ k8s-report out='k8s-report.txt':
 
 # List Proxmox CSI volumes nothing uses; --delete removes them, asking for each
 [group('k8s')]
-k8s-prune-volumes *args:
+k8s-prune-volumes *args: _instance
     KUBECONFIG={{ kubeconfig }} bash scripts/prune-pvc-disks.sh {{ args }}
 
 # Stop an app and copy its volume into a new PVC on the proxmox StorageClass
 [group('k8s')]
-k8s-move-volume namespace deployment old new size *app:
+k8s-move-volume namespace deployment old new size *app: _instance
     KUBECONFIG={{ kubeconfig }} bash scripts/move-pvc.sh {{ namespace }} {{ deployment }} {{ old }} {{ new }} {{ size }} {{ app }}
 
 # Bind a kept Proxmox CSI disk (vm-9999-pvc-*) to a PVC with a static PV
 [group('k8s')]
-k8s-attach-volume namespace pvc disk:
+k8s-attach-volume namespace pvc disk: _instance
     KUBECONFIG={{ kubeconfig }} bash scripts/attach-pvc-disk.sh {{ namespace }} {{ pvc }} {{ disk }}
 
 # Collect Proxmox host facts into a report file (read-only)
