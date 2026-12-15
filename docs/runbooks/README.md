@@ -27,6 +27,7 @@ Find what you're seeing or what you need to do, then follow the link.
 | Shrink the k3s datastore | `state.db` is much larger than its live rows in `just k8s-report` | [Kubernetes: shrink the datastore](./k8s-vacuum-datastore.md) |
 | Build a VM template | Rebuilding the Proxmox host, or a new Debian release | [Proxmox: build a VM template](./proxmox-build-vm-template.md) |
 | Move an agent to a new VM template | After `just create-vm-template` or a new Debian release | [Kubernetes: replace an agent](./k8s-replace-agent.md) |
+| Delete VM templates no instance uses | After moving an instance to a new template, or test builds | [Proxmox: delete unused VM templates](./proxmox-prune-vm-templates.md) |
 
 ## Writing a runbook
 

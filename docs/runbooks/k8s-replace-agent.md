@@ -56,6 +56,9 @@ way: a new server means a new cluster
   `topology.kubernetes.io/zone=pve`.
 * Pods that were drained are `Running` again: `kubectl get pods -A | grep -v Running`.
 
+Once every agent is replaced, the old template can go:
+[Proxmox: delete unused VM templates](./proxmox-prune-vm-templates.md).
+
 ## If something goes wrong
 
 * **The plan in "Before you start" wants to replace VMs:** stop.

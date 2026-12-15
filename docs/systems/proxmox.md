@@ -98,7 +98,7 @@ The `pve` volume group has 16 GB unallocated. Swap is an 8 GB LV.
 | ID | Name | Kind | vCPU | RAM | Disk | Made by | Notes |
 |----|------|------|------|-----|------|---------|-------|
 | 107 | `debian-13.8.0-amd64-netinst-2026-12-12T18-27-23` | VM template | 2 | 2 GB | 10 GB | Packer | The `vm_template` default, which `just new-instance` writes into new instances. |
-| 100, 104–106, 112 | `debian-12.7.0-…`, `debian-13.8.0-…` | VM template | 2 | 2 GB | 10 GB | Packer | No instance names them. Deleting unused templates is #56. |
+| 100, 104–106, 112 | `debian-12.7.0-…`, `debian-13.8.0-…` | VM template | 2 | 2 GB | 10 GB | Packer | No instance names them. [Delete them](../runbooks/proxmox-prune-vm-templates.md) when not needed. |
 | 101 | Plex | VM | 4 | 4 GB | 32 GB | Hand (2023, Debian 11 ISO) | GTX 980 Ti passthrough. Ansible adoption is #1. |
 | 108 | owl-server | VM | 2 | 4 GB | 40 GB | OpenTofu | .16. Needs 4 GB ([why](./kubernetes.md#topology)). |
 | 103 | owl-agent-1 | VM | 2 | 4 GB | 30 GB | OpenTofu | .17. Z-Wave stick passthrough. |
@@ -149,7 +149,8 @@ template's name, then `just metal`. To move existing
 agents to a new template, set `vm_template` to its name, then replace them
 one at a time ([Kubernetes: replace an agent](../runbooks/k8s-replace-agent.md)).
 Keep a template on the host while any instance names it: the plan fails
-without it.
+without it. `just pve-prune-templates` lists the templates no instance
+names and deletes them ([runbook](../runbooks/proxmox-prune-vm-templates.md)).
 
 ## Backups
 

@@ -157,6 +157,11 @@ pve-vm name:
     qm config "${id}" | grep -E '^(template|tags|(scsi|virtio|sata)[0-9]+):'
     EOF
 
+# List VM templates no instance uses; --delete removes them, asking for each
+[group('metal')]
+pve-prune-templates *args:
+    bash scripts/prune-vm-templates.sh {{ args }}
+
 # Output the public key used for provisioning
 [group('metal')]
 give-me-the-public-key:
