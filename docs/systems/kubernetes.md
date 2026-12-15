@@ -143,7 +143,7 @@ processes for memory and the API stopped answering. Changing
   agents.
 * **OS:** Debian 13 from the Packer template ([how VMs are built](./proxmox.md#how-vms-are-built)),
   kept up to date as in [OS updates](#os-updates). Ansible also installs
-  `nfs-common` and node_exporter ([site.yml](../../metal/site.yml)). No
+  `nfs-common` ([site.yml](../../metal/site.yml)). No
   Docker: k3s runs its own containerd.
 * **No swap:** the template has no swap partition. kubelet expects swap
   off, and without it a node under memory pressure evicts pods instead of

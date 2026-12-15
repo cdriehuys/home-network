@@ -58,12 +58,9 @@ metal-configure: _instance && metal-fetch-kubeconfig
     pushd ./metal
     tofu output -raw provisioning_key_private > "${key_file}"
 
-    # Only the instance's VMs: not the node-exporter play on pve and the DNS
-    # Pis (#43).
     uv run ansible-playbook \
         --private-key "${key_file}" \
         --inventory ./inventory \
-        --limit k8s \
         site.yml
 
 # Update OS packages on the k3s nodes, one at a time, rebooting if needed

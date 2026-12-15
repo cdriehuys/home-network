@@ -1,5 +1,0 @@
-- name: Restart node exporter
-  become: true
-  ansible.builtin.systemd:
-    name: node-exporter
-    state: restarted
