@@ -127,8 +127,12 @@ Sizes are in [metal/vars.tf](../../metal/vars.tf). Proxmox IDs are in the
 [guests table](./proxmox.md#guests). All four are on the one Proxmox host, so
 there is no HA: one control-plane node, one disk.
 
-The code builds the server with 2 GB and a taint, so it runs only the control
-plane ([ADR 0013](../decisions/0013-k3s-server-sqlite-control-plane-only.md)).
+The code builds the server with a taint, so it runs only the control plane
+([ADR 0013](../decisions/0013-k3s-server-sqlite-control-plane-only.md)).
+It still gets 4 GB (`server_memory`): with 2 GB and no app pods, `k3s-server`
+on `owl` used about 1.5 GB after an agent rebooted, the kernel killed
+processes for memory and the API stopped answering. Changing
+`server_memory` reboots the server.
 The live `k8s-server` was built before that and differs until the cutover
 (#27).
 

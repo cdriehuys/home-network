@@ -17,7 +17,7 @@ kubeconfigs stay apart. The examples use the name `otter`.
   reply, and not in the router's leases.
 * No LAN host has the instance's name: `dig otter.lan.qidux.com @ns1.lan.qidux.com`
   returns nothing. The DNS redirect zone in step 4 would hide it.
-* The host has RAM for the VMs: 6 GB for a server and one agent. Check the
+* The host has RAM for the VMs: 8 GB for a server and one agent. Check the
   free RAM with `just pve-report` ([capacity](../systems/proxmox.md#capacity)),
   and stop Plex if it isn't enough.
 * Every command below runs with `TF_WORKSPACE` set. Export it once:

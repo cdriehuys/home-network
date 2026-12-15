@@ -108,7 +108,7 @@ agent_count = {agents}
 
 vm_template = "{default_vm_template()}"
 
-server_memory = 2048
+server_memory = 4096
 agent_memory  = 4096
 
 # The agent that gets the Z-Wave stick: 1 on the instance that goes live,

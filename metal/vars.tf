@@ -63,8 +63,8 @@ variable "server_cpu" {
 
 variable "server_memory" {
   type        = number
-  description = "Server RAM in MB. Control plane only (ADR 0013)."
-  default     = 2048
+  description = "Server RAM in MB. Control plane only (ADR 0013), but k3s needs more than 2 GB."
+  default     = 4096
 }
 
 variable "server_disk" {

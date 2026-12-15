@@ -131,8 +131,11 @@ their own state, but HA can't control them.
 2. **Move the passthrough and the label.** Set `zwave_agent` in
    `metal/<instance>.tfvars` to `NEW`'s number. Then run
    `just metal-provision` and `just platform`. In the metal plan, only the
-   `usb` blocks of the old and new VMs should change. If the plan says either
-   VM will reboot, drain it first.
+   `usb` blocks of the old and new VMs should change. The Proxmox provider
+   reboots each VM whose `usb` block changes, although the plan doesn't say
+   so, so drain both first (`kubectl drain NEW --ignore-daemonsets --delete-emptydir-data`)
+   and uncordon them after. `qm set <id> --delete usb0` by hand doesn't
+   reboot.
 
    **To another instance:** scale zwave-js to 0 on the old instance as in
    step 1, and take the stick off it first: `zwave_agent = 0` and
