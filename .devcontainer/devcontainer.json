@@ -12,6 +12,17 @@
 		"--network=host"
 	],
 
+	// Keep Claude Code and GitHub CLI logins across rebuilds. Named volumes
+	// outlive the container. CLAUDE_CONFIG_DIR moves Claude's .claude.json
+	// (normally in $HOME) into the volume alongside its credentials.
+	"mounts": [
+		"source=claude-config-${devcontainerId},target=/home/vscode/.claude,type=volume",
+		"source=gh-config-${devcontainerId},target=/home/vscode/.config/gh,type=volume"
+	],
+	"containerEnv": {
+		"CLAUDE_CONFIG_DIR": "/home/vscode/.claude"
+	},
+
 	// Use 'postCreateCommand' to run commands after the container is created.
 	"postCreateCommand": "uv sync && ansible-galaxy install -r requirements.yml",
 

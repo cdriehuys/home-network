@@ -33,15 +33,6 @@ RUN curl -sSL -o /tmp/kubectl "https://dl.k8s.io/release/v${KUBECTL_VERSION}/bin
     && install -m 755 /tmp/kubectl /usr/local/bin/kubectl \
     && rm /tmp/kubectl
 
-# kubectl for the live v1.32 cluster, which is outside the supported skew of
-# the kubectl above. Remove after the cutover (#27).
-ARG KUBECTL_132_VERSION=1.32.13
-ARG KUBECTL_132_CHECKSUM=db2ae479a63f3665d7f704ab18c0d4d4050144237980763221835b7305703c4c
-RUN curl -sSL -o /tmp/kubectl "https://dl.k8s.io/release/v${KUBECTL_132_VERSION}/bin/linux/amd64/kubectl" \
-    && echo "${KUBECTL_132_CHECKSUM} /tmp/kubectl" | sha256sum -c - \
-    && install -m 755 /tmp/kubectl /usr/local/bin/kubectl-1.32 \
-    && rm /tmp/kubectl
-
 # ArgoCD CLI
 RUN curl -sSL -o argocd-linux-amd64 https://github.com/argoproj/argo-cd/releases/latest/download/argocd-linux-amd64 \
     && install -m 555 argocd-linux-amd64 /usr/local/bin/argocd \
@@ -84,3 +75,7 @@ RUN kubectl completion zsh > "/usr/share/zsh/vendor-completions/_kubectl" \
 USER vscode
 RUN packer -autocomplete-install \
     && tofu -install-autocomplete
+
+# Mount points for the credential volumes in devcontainer.json. Creating them
+# here makes a new volume owned by vscode instead of root.
+RUN mkdir -p /home/vscode/.claude /home/vscode/.config/gh
