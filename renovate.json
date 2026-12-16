@@ -89,6 +89,12 @@
       "versioning": "regex:^(?<major>\\d+)\\.(?<minor>\\d+)\\.(?<patch>\\d+)$"
     },
     {
+      "description": "In Terraform, `~> 2` lets the major version move. Constraints name major.minor (`~> 2.16`); an update inside the range changes only .terraform.lock.hcl, and one outside it gets its own PR.",
+      "matchManagers": ["terraform"],
+      "matchDepTypes": ["provider", "required_provider"],
+      "rangeStrategy": "update-lockfile"
+    },
+    {
       "description": "kubectl stays out: it follows the Kubernetes rule above.",
       "groupName": "devcontainer tools",
       "matchFileNames": [".devcontainer/**"],
