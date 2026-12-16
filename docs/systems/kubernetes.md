@@ -174,7 +174,8 @@ processes for memory and the API stopped answering. Changing
   A new template for the server means a new cluster
   ([ADR 0011](../decisions/0011-replace-dont-migrate-cluster.md)).
 * **k3s itself** isn't an apt package, so neither path touches it. Its
-  version is `k3s_version`.
+  version is `k3s_version`; see
+  [Kubernetes: upgrade k3s](../runbooks/k8s-upgrade-k3s.md).
 
 ## Platform components
 

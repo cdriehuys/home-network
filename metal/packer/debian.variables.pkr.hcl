@@ -1,7 +1,8 @@
 # A point release's own directory, never current/. When the next point
 # release comes out, Debian moves this one to cdimage/archive/, which the
 # build tries second. To move to a new release, change both the URL and the
-# checksum (from SHA256SUMS next to the ISO).
+# checksum (from SHA256SUMS next to the ISO). Renovate opens a PR for the URL;
+# the checksum is still by hand (ADR 0018).
 variable "iso_url" {
   type        = string
   description = "URL of the Debian netinst ISO, under cdimage/release/<version>/."

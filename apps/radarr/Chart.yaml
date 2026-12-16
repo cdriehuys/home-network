@@ -6,4 +6,5 @@ version: 0.0.0
 
 # Radarr version:
 # https://github.com/linuxserver/docker-radarr/pkgs/container/radarr/versions?filters%5Bversion_type%5D=tagged
+# renovate: datasource=docker depName=ghcr.io/linuxserver/radarr
 appVersion: "5.14.0"

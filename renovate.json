@@ -1,0 +1,98 @@
+{
+  "$schema": "https://docs.renovatebot.com/renovate-schema.json",
+  "description": "See docs/decisions/0018-renovate-for-dependency-updates.md and docs/runbooks/renovate-update-pr.md.",
+  "extends": [
+    "config:recommended",
+    ":dependencyDashboard",
+    "helpers:pinGitHubActionDigests"
+  ],
+  "schedule": ["before 6am on saturday"],
+  "labels": ["dependencies"],
+  "kubernetes": {
+    "managerFilePatterns": ["apps/**/*.yaml", "apps/**/*.yml", "debugging/**/*.yaml"]
+  },
+  "customDatasources": {
+    "debian-cdimage": {
+      "defaultRegistryUrlTemplate": "https://cdimage.debian.org/cdimage/release/",
+      "format": "html"
+    }
+  },
+  "customManagers": [
+    {
+      "description": "A `# renovate: datasource=... depName=...` comment above a `key: value` or `KEY=value` line.",
+      "customType": "regex",
+      "managerFilePatterns": [
+        "metal/group_vars/**/*.yml",
+        "apps/*/Chart.yaml",
+        ".devcontainer/Dockerfile"
+      ],
+      "matchStrings": [
+        "# renovate: datasource=(?<datasource>\\S+) depName=(?<depName>\\S+)\\n[^\\n]*?[:=]\\s*\"?(?<currentValue>[^\"\\s]+)\"?"
+      ]
+    },
+    {
+      "description": "The Debian netinst ISO in the Packer template.",
+      "customType": "regex",
+      "managerFilePatterns": ["metal/packer/debian.variables.pkr.hcl"],
+      "matchStrings": [
+        "cdimage/release/(?<currentValue>\\d+\\.\\d+\\.\\d+)/amd64/iso-cd/debian-\\d+\\.\\d+\\.\\d+-amd64-netinst\\.iso"
+      ],
+      "datasourceTemplate": "custom.debian-cdimage",
+      "depNameTemplate": "debian-netinst",
+      "versioningTemplate": "semver"
+    }
+  ],
+  "packageRules": [
+    {
+      "description": "GitHub tags are v1.2.3; the files hold 1.2.3.",
+      "matchDatasources": ["github-releases"],
+      "matchPackageNames": [
+        "kubernetes/kubernetes",
+        "helm/helm",
+        "opentofu/opentofu",
+        "bitnami-labs/sealed-secrets",
+        "argoproj/argo-cd"
+      ],
+      "extractVersion": "^v(?<version>\\d+\\.\\d+\\.\\d+)$"
+    },
+    {
+      "matchPackageNames": ["k3s-io/k3s"],
+      "versioning": "regex:^v(?<major>\\d+)\\.(?<minor>\\d+)\\.(?<patch>\\d+)\\+k3s(?<build>\\d+)$"
+    },
+    {
+      "description": "Kubernetes moves one minor version at a time, and kubectl stays within one minor of k3s. Patches get their own PR; each minor waits for approval on the dashboard, after checking that Cilium and cert-manager support it.",
+      "matchPackageNames": ["k3s-io/k3s", "kubernetes/kubernetes"],
+      "separateMultipleMinor": true,
+      "separateMinorPatch": true
+    },
+    {
+      "matchPackageNames": ["k3s-io/k3s", "kubernetes/kubernetes", "cilium"],
+      "matchUpdateTypes": ["major", "minor"],
+      "dependencyDashboardApproval": true
+    },
+    {
+      "description": "Big upgrades: read the upgrade notes before approving.",
+      "matchPackageNames": ["argo-cd", "cert-manager", "debian-netinst"],
+      "matchUpdateTypes": ["major"],
+      "dependencyDashboardApproval": true
+    },
+    {
+      "matchPackageNames": ["debian-netinst"],
+      "extractVersion": "^(?<version>\\d+\\.\\d+\\.\\d+)/$",
+      "prBodyNotes": [
+        "Before merging, set `iso_checksum` to the ISO's line in `SHA256SUMS` next to it. After merging, build a template and roll it out: see docs/runbooks/renovate-update-pr.md."
+      ]
+    },
+    {
+      "description": "linuxserver also tags builds like 5.14.0.9383-ls250; follow only plain releases.",
+      "matchPackageNames": ["ghcr.io/linuxserver/**", "linuxserver/**"],
+      "versioning": "regex:^(?<major>\\d+)\\.(?<minor>\\d+)\\.(?<patch>\\d+)$"
+    },
+    {
+      "description": "kubectl stays out: it follows the Kubernetes rule above.",
+      "groupName": "devcontainer tools",
+      "matchFileNames": [".devcontainer/**"],
+      "matchPackageNames": ["!kubernetes/kubernetes"]
+    }
+  ]
+}

@@ -33,3 +33,4 @@ When a new decision replaces all or part of an old one:
 | 0015 | [Renew k3s certificates with a weekly check and restart](./0015-renew-k3s-certificates-by-restart.md) (partly superseded by 0017) | 2026-12-12 |
 | 0016 | [Pet-named cluster instances, a stable apps domain and two IP blocks](./0016-pet-named-instances-stable-apps-domain.md) | 2026-12-14 |
 | 0017 | [Alerts reach the owner by email from healthchecks.io](./0017-alerts-by-email-from-healthchecks-io.md) | 2026-12-16 |
+| 0018 | [Renovate opens a PR when a pinned version falls behind](./0018-renovate-for-dependency-updates.md) | 2026-12-16 |

@@ -17,6 +17,10 @@ Planned work is tracked as GitHub issues, grouped into
 (issues labeled [`epic`](https://github.com/cdriehuys/home-network/issues?q=is%3Aissue+label%3Aepic)).
 When a piece of work is done, its result goes in the docs here.
 
+Renovate's [Dependency Dashboard](https://github.com/cdriehuys/home-network/issues?q=is%3Aissue+is%3Aopen+%22Dependency+Dashboard%22)
+lists every pinned version and the updates waiting for it
+([ADR 0018](./decisions/0018-renovate-for-dependency-updates.md)).
+
 ## Docs that live next to code
 
 These explain how to run the code in their directory.
