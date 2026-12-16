@@ -81,9 +81,20 @@
 - name: K8s certificate renewal
   hosts: k8s
   become: true
+  tags: [alerting]
 
   roles:
     - name: k3s-cert-renew
+
+# A timer emails through healthchecks.io when the datastore's compaction falls
+# behind (ADR 0017).
+- name: K8s compaction alert
+  hosts: k8s_server
+  become: true
+  tags: [alerting]
+
+  roles:
+    - name: k3s-compaction-check
 
 - name: Common utilities
   hosts: k8s

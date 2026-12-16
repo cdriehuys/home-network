@@ -11,6 +11,8 @@ Find what you're seeing or what you need to do, then follow the link.
 | READ/WRITE errors or FAULTED disks, SMART clean | `zpool status` | [TrueNAS disk errors, SMART clean](./truenas-disk-errors-smart-clean.md) |
 | Outside names fail to resolve, LAN names still work | Failing services | [DNS: external lookups fail](./dns-external-lookups-fail.md) |
 | `kubectl` gets `Unauthorized` | `kubectl`, `just` recipes | [Kubernetes: kubectl gets Unauthorized](./k8s-unauthorized.md) |
+| `<instance>-<instance>-server-k3s-compaction` is down | healthchecks.io email | [Kubernetes: datastore compaction behind](./k8s-compaction-behind.md) |
+| `<instance>-<host>-k3s-cert-renew` is down | healthchecks.io email | [Kubernetes: certificate renewal failed](./k8s-cert-renew-failed.md) |
 
 ## Tasks
 

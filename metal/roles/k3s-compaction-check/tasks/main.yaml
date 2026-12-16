@@ -1,0 +1,46 @@
+# A timer checks the k3s datastore's compaction lag and the journal for
+# COMPACT passes, and reports to healthchecks.io, which emails the owner.
+# See docs/runbooks/k8s-compaction-behind.md.
+
+- name: Add the k3s-compaction check
+  ansible.builtin.import_role:
+    name: healthchecks
+    tasks_from: check
+  vars:
+    hc_check: k3s-compaction
+    hc_desc: >-
+      k3s datastore compaction lag over {{ k3s_compaction_max_lag }} revisions, or no
+      COMPACT pass for {{ k3s_compaction_max_quiet_minutes }} minutes.
+      Runbook: docs/runbooks/k8s-compaction-behind.md
+    hc_timeout: "{{ k3s_compaction_hc_timeout }}"
+    hc_grace: "{{ k3s_compaction_hc_grace }}"
+
+- name: Install the check script
+  become: true
+  ansible.builtin.template:
+    src: k3s-compaction-check.py.j2
+    dest: /usr/local/sbin/k3s-compaction-check
+    owner: root
+    group: root
+    mode: "0755"
+
+- name: Install the service and timer
+  become: true
+  ansible.builtin.template:
+    src: "{{ item }}.j2"
+    dest: "/etc/systemd/system/{{ item }}"
+    owner: root
+    group: root
+    mode: "0644"
+  loop:
+    - k3s-compaction-check.service
+    - k3s-compaction-check.timer
+  notify: Restart k3s-compaction-check timer
+
+- name: Start the timer
+  become: true
+  ansible.builtin.systemd:
+    name: k3s-compaction-check.timer
+    state: started
+    enabled: true
+    daemon_reload: true

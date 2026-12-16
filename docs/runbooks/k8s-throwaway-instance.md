@@ -123,7 +123,10 @@ the live instance.
    ansible dns -i provisioning/inventory.yml -u ansible -b -m service -a 'name=unbound state=restarted'
    ```
 
-5. Delete the workspaces and the kubeconfig:
+5. Delete the instance's checks on [healthchecks.io](../systems/healthchecks.md):
+   filter the project's checks by the tag `otter` and delete each. Left
+   behind, they email when they go late.
+6. Delete the workspaces and the kubeconfig:
 
    ```shell
    unset TF_WORKSPACE
@@ -132,7 +135,7 @@ the live instance.
    rm platform/.kubeconfig.otter metal/otter.tfvars platform/otter.tfvars
    ```
 
-6. Check on the host that nothing is left: no `otter-*` VMs (`qm list`), no
+7. Check on the host that nothing is left: no `otter-*` VMs (`qm list`), no
    `vm-9999-pvc-*` disk with no PV (`just k8s-prune-volumes` with the live
    instance's kubeconfig), and no `CSI-otter` role, `kubernetes-csi-otter@pve` user or
    token (`pveum role list`, `pveum user list`). Start Plex again if you

@@ -1,0 +1,41 @@
+# Create or update one check, and write its ping URL for hc-ping.
+#
+# Include with:
+#   hc_check: short name, e.g. k3s-compaction. The unit runs `hc-ping <hc_check>`.
+#   hc_desc: what the check means, shown on healthchecks.io.
+#   hc_timeout: seconds between runs.
+#   hc_grace: seconds late before healthchecks.io emails.
+
+- name: Create or update healthchecks.io check {{ hc_check }}
+  ansible.builtin.uri:
+    url: "{{ healthchecks_api_url }}/checks/"
+    method: POST
+    headers:
+      X-Api-Key: "{{ healthchecks_api_key }}"
+    body_format: json
+    body:
+      name: "{{ healthchecks_instance }}-{{ ansible_hostname }}-{{ hc_check }}"
+      tags: "{{ healthchecks_instance }}"
+      desc: "{{ hc_desc }}"
+      timeout: "{{ hc_timeout | int }}"
+      grace: "{{ hc_grace | int }}"
+      # Every integration in the project: the owner's email.
+      channels: "*"
+      # Update the check with this name if there is one: 200, not 201.
+      unique: [name]
+    status_code: [200, 201]
+  delegate_to: localhost
+  become: false
+  register: healthchecks_check_result
+  changed_when: healthchecks_check_result.status == 201
+  # The response holds the ping URL, which anyone could use to ping the check.
+  no_log: true
+
+- name: Write the ping URL for {{ hc_check }}
+  ansible.builtin.copy:
+    dest: "/etc/healthchecks/{{ hc_check }}.url"
+    content: "{{ healthchecks_check_result.json.ping_url }}\n"
+    owner: root
+    group: root
+    mode: "0600"
+  no_log: true

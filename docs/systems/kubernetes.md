@@ -134,7 +134,13 @@ processes for memory and the API stopped answering. Changing
 * **Certificate renewal:** a weekly timer on each node restarts k3s when any
   of its certificates (CAs aside) expires within 60 days, so k3s renews them
   ([ADR 0015](../decisions/0015-renew-k3s-certificates-by-restart.md),
-  [role](../../metal/roles/k3s-cert-renew/)).
+  [role](../../metal/roles/k3s-cert-renew/)). A failed or missed run emails
+  through [healthchecks.io](./healthchecks.md).
+* **Compaction alert:** every 15 minutes a timer on the server checks the
+  datastore's compaction lag and the journal for `COMPACT` passes, and emails
+  through [healthchecks.io](./healthchecks.md) when either falls behind
+  ([role](../../metal/roles/k3s-compaction-check/),
+  [runbook](../runbooks/k8s-compaction-behind.md)).
 * **Server args:** `--flannel-backend=none --disable-network-policy`, so Cilium
   can be the CNI. Until `just platform` installs Cilium, nodes stay `NotReady`.
   `--disable=local-storage` turns off k3s's `local-path` StorageClass, so
@@ -543,7 +549,8 @@ restart the server with the new token before step 2, it won't start.
   a lag of 5.6 million revisions, a 15.7 GB file and slow queries. Why it
   stopped is unknown; the journal from then is gone. A restart starts it
   again, but first works through the backlog, which took an hour. `just
-  k8s-report` shows the lag.
+  k8s-report` shows the lag, and an alert emails when it falls behind:
+  [Kubernetes: datastore compaction behind](../runbooks/k8s-compaction-behind.md).
 * **The datastore file doesn't shrink by itself.** Compaction frees pages
   inside `state.db`, and only a `VACUUM` with k3s stopped gives them back.
   It takes under a second, because it copies only the live rows (about

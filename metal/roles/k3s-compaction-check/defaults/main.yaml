@@ -1,0 +1,19 @@
+# Alert when the k3s server's datastore compaction falls behind. Healthy,
+# kine compacts every 5 minutes and stays about 1,000 revisions behind
+# (docs/systems/kubernetes.md#quirks).
+
+# Fail when the compaction lag is over this many revisions. When compaction
+# stalled it grew about 3,000 an hour.
+k3s_compaction_max_lag: 100000
+
+# Fail when kine has logged no COMPACT pass for this many minutes, unless k3s
+# started more recently than that.
+k3s_compaction_max_quiet_minutes: 60
+
+# How often the check runs (systemd OnCalendar).
+k3s_compaction_calendar: "*:0/15"
+
+# healthchecks.io emails when no result arrives within the period plus the
+# grace, so a stopped VM or timer is noticed within about an hour.
+k3s_compaction_hc_timeout: 900
+k3s_compaction_hc_grace: 2700

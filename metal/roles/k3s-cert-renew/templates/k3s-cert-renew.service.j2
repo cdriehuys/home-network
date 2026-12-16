@@ -8,3 +8,5 @@ Type=oneshot
 ExecStart=/usr/local/sbin/k3s-cert-renew
 # The script waits up to 2 hours for k3s to start.
 TimeoutStartSec=3h
+# Report the result to healthchecks.io, which emails if it failed or didn't run.
+ExecStopPost=/usr/local/sbin/hc-ping k3s-cert-renew

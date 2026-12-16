@@ -68,7 +68,9 @@ Static addresses for the k3s VMs and the Proxmox host are listed in the
   deleted or corrupted on the NAS is deleted or overwritten in B2 at the next
   run, unless the bucket keeps old versions. TODO: check the B2 bucket's
   lifecycle settings.
-* **Nothing collects metrics or alerts on the cluster.** No Prometheus or
-  Grafana runs.
+* **Few alerts and no metrics.** Only k3s datastore compaction and
+  certificate renewal alert, by email through
+  [healthchecks.io](../systems/healthchecks.md). Low disk and memory don't
+  (#66). No Prometheus or Grafana runs.
 * **Media isn't backed up.** This is deliberate: it can be downloaded again
   ([TrueNAS](../systems/truenas.md#pool-primary)).

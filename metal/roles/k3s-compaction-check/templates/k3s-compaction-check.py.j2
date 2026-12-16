@@ -1,0 +1,69 @@
+#!/usr/bin/env python3
+# {{ ansible_managed }}
+"""Check that kine is compacting the k3s datastore.
+
+Fails (exit 1) when the compaction lag is over K3S_COMPACTION_MAX_LAG
+revisions, or when kine has logged no COMPACT pass for
+K3S_COMPACTION_MAX_QUIET_MINUTES minutes and k3s has run longer than that.
+Read-only: opens state.db read-only and changes nothing. Its output is the
+body of the alert email. Runbook: docs/runbooks/k8s-compaction-behind.md.
+"""
+
+import os
+import sqlite3
+import subprocess
+import sys
+import time
+
+DB = "/var/lib/rancher/k3s/server/db/state.db"
+max_lag = int(os.environ.get("K3S_COMPACTION_MAX_LAG", "{{ k3s_compaction_max_lag }}"))
+max_quiet = int(
+    os.environ.get("K3S_COMPACTION_MAX_QUIET_MINUTES", "{{ k3s_compaction_max_quiet_minutes }}")
+)
+
+problems = []
+
+# kine keeps every revision as a row until compaction deletes it. The
+# compact_rev_key row's prev_revision is the revision compacted up to. Same
+# query as scripts/k3s-datastore-report.sh.
+db = sqlite3.connect(f"file:{DB}?mode=ro", uri=True, timeout=30)
+current = db.execute("SELECT MAX(id) FROM kine").fetchone()[0] or 0
+compact = db.execute(
+    "SELECT MAX(prev_revision) FROM kine WHERE name = 'compact_rev_key'"
+).fetchone()[0] or 0
+db.close()
+lag = current - compact
+print(f"Compaction lag: {lag} revisions (current {current}, compacted to {compact}), limit {max_lag}.")
+if lag > max_lag:
+    problems.append(f"compaction lag {lag} is over {max_lag}")
+
+# Each pass logs lines starting "COMPACT", e.g. msg="COMPACT compacted from
+# 206984 to 207674 in 1 transactions over 7ms".
+log = subprocess.run(
+    ["journalctl", "-u", "k3s", "--since", f"-{max_quiet}min", "--no-pager",
+     "-o", "short-iso"],
+    capture_output=True, text=True,
+)
+passes = [line for line in log.stdout.splitlines() if "COMPACT" in line]
+if passes:
+    print(f"Last COMPACT line: {passes[-1]}")
+else:
+    started = subprocess.run(
+        ["systemctl", "show", "k3s", "-p", "ActiveEnterTimestampMonotonic", "--value"],
+        capture_output=True, text=True,
+    ).stdout.strip()
+    # Microseconds since boot; 0 when k3s isn't running.
+    uptime_us = time.clock_gettime(time.CLOCK_MONOTONIC) * 1e6
+    running_min = (uptime_us - int(started or 0)) / 60e6 if started not in ("", "0") else None
+    if running_min is None:
+        problems.append("k3s isn't running")
+    elif running_min < max_quiet:
+        print(f"No COMPACT line, but k3s started {running_min:.0f} minutes ago.")
+    else:
+        problems.append(f"no COMPACT line in the k3s journal for {max_quiet} minutes")
+
+if problems:
+    print("FAIL: " + "; ".join(problems) + ".")
+    print("Runbook: docs/runbooks/k8s-compaction-behind.md")
+    sys.exit(1)
+print("OK")

@@ -1,0 +1,10 @@
+# {{ ansible_managed }}
+[Unit]
+Description=Check the k3s datastore's compaction every 15 minutes
+
+[Timer]
+OnCalendar={{ k3s_compaction_calendar }}
+Persistent=true
+
+[Install]
+WantedBy=timers.target

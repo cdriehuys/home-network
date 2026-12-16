@@ -9,3 +9,8 @@ k3s_cert_renew_calendar_server: "Mon *-*-* 04:00:00"
 k3s_cert_renew_calendar_agent: "Tue *-*-* 04:00:00"
 # Spreads the agents' restarts so they don't all restart at once.
 k3s_cert_renew_random_delay: 3h
+
+# healthchecks.io emails when no result arrives within a week plus the grace,
+# which covers the agents' random delay.
+k3s_cert_renew_hc_timeout: 604800
+k3s_cert_renew_hc_grace: 86400

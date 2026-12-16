@@ -17,6 +17,18 @@
   vars:
     is_server: "{{ inventory_hostname in groups['k8s_server'] }}"
 
+- name: Add the k3s-cert-renew check
+  ansible.builtin.import_role:
+    name: healthchecks
+    tasks_from: check
+  vars:
+    hc_check: k3s-cert-renew
+    hc_desc: >-
+      Weekly k3s certificate check on this node failed or didn't run.
+      Runbook: docs/runbooks/k8s-cert-renew-failed.md
+    hc_timeout: "{{ k3s_cert_renew_hc_timeout }}"
+    hc_grace: "{{ k3s_cert_renew_hc_grace }}"
+
 - name: Install the renewal script
   become: true
   ansible.builtin.template:

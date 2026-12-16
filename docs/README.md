@@ -7,7 +7,7 @@ Start here. Each section has its own index.
 | [Runbooks](./runbooks/README.md) | An alert fired or something is broken and you need steps to fix it, or you need steps for a routine task. |
 | [Decisions](./decisions/README.md) | You want to know why something is set up the way it is. |
 | [Inventory](./inventory/README.md) | You want to know what hardware and services exist, where they are, and their history. Start with [services](./inventory/services.md) for the network, the hosts, what runs where and what's backed up. |
-| [Systems](./systems/) | You need facts about a system: hardware, layout, quirks, past incidents. Currently: [TrueNAS](./systems/truenas.md), [Proxmox](./systems/proxmox.md), [Kubernetes](./systems/kubernetes.md), [Home Assistant and Z-Wave](./systems/home-assistant.md), [Plex](./systems/plex.md), [Backblaze B2](./systems/backblaze-b2.md). |
+| [Systems](./systems/) | You need facts about a system: hardware, layout, quirks, past incidents. Currently: [TrueNAS](./systems/truenas.md), [Proxmox](./systems/proxmox.md), [Kubernetes](./systems/kubernetes.md), [Home Assistant and Z-Wave](./systems/home-assistant.md), [Plex](./systems/plex.md), [Backblaze B2](./systems/backblaze-b2.md), [healthchecks.io](./systems/healthchecks.md) (alerts). |
 | [History](./history/README.md) | You want the story of how the setup got here: the Nomad era and the Kubernetes era. |
 
 ## Roadmap

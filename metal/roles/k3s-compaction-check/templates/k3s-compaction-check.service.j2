@@ -1,0 +1,12 @@
+# {{ ansible_managed }}
+[Unit]
+Description=Check that the k3s datastore is being compacted
+After=k3s.service
+
+[Service]
+Type=oneshot
+Environment=K3S_COMPACTION_MAX_LAG={{ k3s_compaction_max_lag }}
+Environment=K3S_COMPACTION_MAX_QUIET_MINUTES={{ k3s_compaction_max_quiet_minutes }}
+ExecStart=/usr/local/sbin/k3s-compaction-check
+ExecStopPost=/usr/local/sbin/hc-ping k3s-compaction
+TimeoutStartSec=5min

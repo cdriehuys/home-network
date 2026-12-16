@@ -44,9 +44,9 @@ metal-provision: _instance
     tofu init
     tofu apply {{ var_file }}
 
-# Configure VMs using Ansible
+# Configure VMs using Ansible; extra arguments go to ansible-playbook, e.g. --tags alerting
 [group('metal')]
-metal-configure: _instance && metal-fetch-kubeconfig
+metal-configure *args: _instance && metal-fetch-kubeconfig
     #!/usr/bin/env bash
     key_file="$(mktemp)"
     function cleanup {
@@ -61,7 +61,7 @@ metal-configure: _instance && metal-fetch-kubeconfig
     uv run ansible-playbook \
         --private-key "${key_file}" \
         --inventory ./inventory \
-        site.yml
+        site.yml {{ args }}
 
 # Update OS packages on the k3s nodes, one at a time, rebooting if needed
 [group('metal')]

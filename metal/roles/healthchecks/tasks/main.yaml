@@ -1,0 +1,34 @@
+# Installs hc-ping, which a check's systemd unit runs as ExecStopPost to
+# report its result to healthchecks.io. Other roles add their checks with
+# tasks_from: check. See docs/decisions/0017-alerts-by-email-from-healthchecks-io.md.
+
+- name: Require the instance name and the API key
+  ansible.builtin.assert:
+    that:
+      - healthchecks_instance | length > 0
+      - healthchecks_api_key is defined
+    fail_msg: >-
+      Set TF_WORKSPACE, and add healthchecks_api_key to group_vars/all/vault.yml
+      (docs/systems/healthchecks.md).
+    quiet: true
+
+- name: Install curl
+  ansible.builtin.package:
+    name: curl
+    state: present
+
+- name: Create the ping URL directory
+  ansible.builtin.file:
+    path: /etc/healthchecks
+    state: directory
+    owner: root
+    group: root
+    mode: "0700"
+
+- name: Install hc-ping
+  ansible.builtin.template:
+    src: hc-ping.sh.j2
+    dest: /usr/local/sbin/hc-ping
+    owner: root
+    group: root
+    mode: "0755"

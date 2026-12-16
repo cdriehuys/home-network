@@ -2,6 +2,8 @@
 
 **Date:** 2026-12-12
 
+**Superseded by:** [ADR 0017](./0017-alerts-by-email-from-healthchecks-io.md), for the "Nothing alerts" consequence.
+
 ## Context
 
 * k3s client and serving certificates last 365 days. k3s renews any that are

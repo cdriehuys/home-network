@@ -1,0 +1,43 @@
+#!/bin/sh
+# {{ ansible_managed }}
+# Report a systemd unit's result to healthchecks.io. Run it as the unit's
+# ExecStopPost, with the check's short name:
+#   ExecStopPost=/usr/local/sbin/hc-ping <check>
+# It pings the exit status (0 is success, anything else fails the check), with
+# the unit's output from this run as the body. healthchecks.io emails when a
+# check fails, or when no ping arrives in time.
+#
+# Always exits 0: a ping that doesn't arrive shows up as a late check anyway,
+# and the unit's own result stays the job's.
+
+check="$1"
+url_file="/etc/healthchecks/${check}.url"
+if [ ! -r "${url_file}" ]; then
+    echo "hc-ping: no ping URL for '${check}' in ${url_file}" >&2
+    exit 0
+fi
+url="$(cat "${url_file}")"
+
+# systemd sets these for ExecStopPost. Outside a unit, report success.
+status="${EXIT_STATUS:-0}"
+case "${SERVICE_RESULT:-success}" in
+    success) status=0 ;;
+    exit-code) ;;
+    # Killed by a signal, timed out, or failed to start: still a failure.
+    *) status=1 ;;
+esac
+case "${status}" in
+    ''|*[!0-9]*) status=1 ;;
+esac
+
+# healthchecks.io keeps the first 100 kB of a body.
+body() {
+    if [ -n "${INVOCATION_ID:-}" ]; then
+        journalctl --no-pager -o cat _SYSTEMD_INVOCATION_ID="${INVOCATION_ID}" | tail -c 20000
+    fi
+    echo "Result: ${SERVICE_RESULT:-none}, exit status ${EXIT_STATUS:-none}"
+}
+
+body | curl -fsS -m 10 --retry 5 -o /dev/null --data-binary @- "${url}/${status}" \
+    || echo "hc-ping: ping for '${check}' failed" >&2
+exit 0
