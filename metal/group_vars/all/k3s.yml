@@ -1,5 +1,5 @@
 # renovate: datasource=github-releases depName=k3s-io/k3s
-k3s_version: "v1.36.7+k3s1"
+k3s_version: "v1.36.8+k3s1"
 # Disable CNI plugin and network policy enforcer to allow for installing
 # Cilium later. The taint keeps app pods off the server (ADR 0013).
 extra_server_args: "--flannel-backend=none --disable-network-policy --disable=local-storage --node-taint=CriticalAddonsOnly=true:NoExecute"
