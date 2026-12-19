@@ -35,7 +35,9 @@ instead ([ADR 0011](../decisions/0011-replace-dont-migrate-cluster.md)).
 3. Wait until `kubectl get nodes` shows the server `Ready` at the new version.
 4. Upgrade each agent, one at a time: `just metal-configure --limit <agent>`,
    then wait until it's `Ready` at the new version. Pods keep running while the
-   agent restarts.
+   agent restarts. `<agent>` is the agent's IP address, not its name: the
+   inventory lists hosts by IP. `just tofu metal output vms` maps each VM name
+   to its IP.
 
 ## Verify
 
