@@ -25,7 +25,7 @@ set -euo pipefail
 
 : "${KUBECONFIG:?Set KUBECONFIG to platform/.kubeconfig.<instance>}"
 export KUBECONFIG
-COPY_IMAGE="busybox:1.37@sha256:5b0da975d434fb4475a57a353c505122dffbe8b066b7414a3a4391e20bc41028"
+COPY_IMAGE="busybox:1.38@sha256:850f8d5ddea5167d5818f023fbbf809d9dcffc9d3c844e597e26b27b401ab7d5"
 
 if [[ $# -lt 5 || $# -gt 6 ]]; then
   echo "usage: $0 <namespace> <deployment> <old-pvc> <new-pvc> <size> [argo-app]" >&2
