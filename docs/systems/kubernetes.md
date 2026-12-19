@@ -127,7 +127,7 @@ on `owl` used about 1.5 GB after an agent rebooted, the kernel killed
 processes for memory and the API stopped answering. Changing
 `server_memory` reboots the server.
 
-* **k3s:** `v1.36.7+k3s1`, pinned in
+* **k3s:** `v1.36.8+k3s1`, pinned in
   [group_vars/all/k3s.yml](../../metal/group_vars/all/k3s.yml). Installed by
   the `k3s.orchestration` collection ([k3s-ansible](https://github.com/k3s-io/k3s-ansible))
   1.3.0, pinned in [requirements.yml](../../requirements.yml).
@@ -154,8 +154,6 @@ processes for memory and the API stopped answering. Changing
 * **No swap:** the template has no swap partition. kubelet expects swap
   off, and without it a node under memory pressure evicts pods instead of
   slowing down. Each VM's RAM is set in [metal/vars.tf](../../metal/vars.tf).
-* **Live (2026-12-15):** all three nodes `Ready` on `v1.36.7+k3s1`, Debian 13,
-  kernel 6.12.121. Built 2026-12-14.
 
 ## OS updates
 
@@ -186,7 +184,7 @@ processes for memory and the API stopped answering. Changing
 | cert-manager | v1.21.3 | [platform/cert-manager.tf](../../platform/cert-manager.tf) | ClusterIssuers `letsencrypt-production` and `letsencrypt-staging`, Cloudflare DNS-01. They and the wildcard Certificate come from the local chart [platform/charts/certificates](../../platform/charts/certificates/) (release `certificates` in `cert-manager`). Issues `lan-wildcard-tls` in `default` for `apps.lan.qidux.com`, the instance's own domain, and `*.` of each. |
 | reflector | 10.0.81 | [platform/cert-manager.tf](../../platform/cert-manager.tf) | Copies `default/lan-wildcard-tls` into other namespaces, using annotations the Certificate's `secretTemplate` ([wildcard-certificate.yaml](../../platform/charts/certificates/templates/wildcard-certificate.yaml)) puts on the source. It creates the `argocd` copy itself (auto-reflection) whenever the source appears or changes. App namespaces ask for their copies in their manifests; `reflection-allowed` permits that. A namespace without a filled copy gets Traefik's self-signed default certificate. |
 | sealed-secrets | chart 2.17.0 | Argo CD app [apps/sealed-secrets](../../apps/sealed-secrets/) | Controller `sealed-secrets` in `kube-system`, not the chart's usual `sealed-secrets-controller`, so `kubeseal` needs `--controller-name sealed-secrets`. Chart repo is `https://bitnami.github.io/sealed-secrets`. Key renewal is off; the keys are backed up ([Sealing keys](#sealing-keys)). |
-| Traefik | 3.7.19 (chart 40.1.8+up40.1.0), chosen by k3s | k3s built-in, values in [metal/manifests/traefik-config.yaml](../../metal/manifests/traefik-config.yaml) | The only IngressClass. servicelb exposes ports 80 and 443 on every node IP. Port 80 redirects every request to HTTPS (301 for GET, 308 for other methods). See [Traefik settings](#traefik-settings). |
+| Traefik | 3.8.1 (chart 40.1.10+up40.1.0), chosen by k3s | k3s built-in, values in [metal/manifests/traefik-config.yaml](../../metal/manifests/traefik-config.yaml) | The only IngressClass. servicelb exposes ports 80 and 443 on every node IP. Port 80 redirects every request to HTTPS (301 for GET, 308 for other methods). See [Traefik settings](#traefik-settings). |
 | csi-driver-smb | chart 1.20.4 | [platform/storage.tf](../../platform/storage.tf) | Namespace `kube-system`: one controller, plus a node pod on every node. Static PVs only, no StorageClass. See [SMB shares](#smb-shares). |
 | Proxmox CSI | chart `proxmox-csi-plugin` 0.5.17 (v0.23.0) | [platform/storage.tf](../../platform/storage.tf) | Namespace `csi-proxmox`: one controller, plus a node pod on every node. Makes the default StorageClass `proxmox`. Its Proxmox token comes from metal/ ([Proxmox CSI](#proxmox-csi)). |
 
@@ -274,10 +272,10 @@ it.
 | StorageClass | Backed by | Used by | Defined in |
 |--------------|-----------|---------|------------|
 | `proxmox` (default) | A disk on the Proxmox host's `local-lvm`, attached to the VM that runs the pod. `Retain`, and in the nightly backup. | App config (the *arrs, sabnzbd, Home Assistant, zwave-js) | [platform/storage.tf](../../platform/storage.tf) |
-| `nfs-shared` | Static PVs on TrueNAS `freenas.lan.qidux.com`. No provisioner: each PV is written by hand. | Media and backups (`media` namespace) | [platform/storage.tf](../../platform/storage.tf) |
+| `nfs-shared` | Static PVs on TrueNAS `freenas.lan.qidux.com`. No provisioner: each PV is written by hand. | Media and backups (`media`), Home Assistant backups | [platform/storage.tf](../../platform/storage.tf), [apps/home-assistant/backups-volume.yaml](../../apps/home-assistant/backups-volume.yaml) |
 
-NFS exports used: `/mnt/Primary/Media` and `/mnt/Primary/backups/media-downloaders`
-(pool details on the [TrueNAS page](./truenas.md)). The PVs claim `1Gi` but NFS doesn't enforce it.
+NFS exports used: `/mnt/Primary/Media`, `/mnt/Primary/backups/media-downloaders`
+and `/mnt/Primary/backups/home-assistant` (pool details on the [TrueNAS page](./truenas.md)). The PVs claim `1Gi` but NFS doesn't enforce it.
 Apps that run as root need the share settings in
 [NFS shares](./truenas.md#nfs-shares). Without them, writes fail and reads
 still work.
@@ -554,8 +552,8 @@ restart the server with the new token before step 2, it won't start.
   [Kubernetes: datastore compaction behind](../runbooks/k8s-compaction-behind.md).
 * **The datastore file doesn't shrink by itself.** Compaction frees pages
   inside `state.db`, and only a `VACUUM` with k3s stopped gives them back.
-  It takes under a second, because it copies only the live rows (about
-  2,000, 14 MB):
+  It takes under a second, because it copies only the live rows (a few
+  thousand, about 15 MB):
   [Kubernetes: shrink the datastore](../runbooks/k8s-vacuum-datastore.md).
 * **Harmless warnings:** `InvalidDiskCapacity` and
   `PossibleMemoryBackedVolumesOnDisk` on every node. The wildcard certificate and both
