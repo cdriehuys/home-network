@@ -1,4 +1,4 @@
-FROM mcr.microsoft.com/devcontainers/python:3.14-trixie
+FROM mcr.microsoft.com/devcontainers/python:3.15-trixie
 
 ENV ANSIBLE_HOST_KEY_CHECKING=False \
     ANSIBLE_VAULT_PASSWORD_FILE=/workspaces/home-network/provisioning/.vault_password \
@@ -39,7 +39,7 @@ RUN curl -sSfL -o /tmp/kubectl "https://dl.k8s.io/release/v${KUBECTL_VERSION}/bi
 # Argo CD CLI. Keep it at the server's version: the appVersion of the argo-cd
 # chart in platform/main.tf.
 # renovate: datasource=github-releases depName=argoproj/argo-cd
-ARG ARGOCD_VERSION=3.6.6
+ARG ARGOCD_VERSION=3.6.7
 RUN cd /tmp \
     && curl -sSfLO "https://github.com/argoproj/argo-cd/releases/download/v${ARGOCD_VERSION}/argocd-linux-amd64" \
     && curl -sSfL "https://github.com/argoproj/argo-cd/releases/download/v${ARGOCD_VERSION}/cli_checksums.txt" \
@@ -57,7 +57,7 @@ RUN cd /tmp \
     && rm -r "helm-v${HELM_VERSION}-linux-amd64.tar.gz" linux-amd64
 
 # renovate: datasource=github-releases depName=bitnami-labs/sealed-secrets
-ARG KUBESEAL_VERSION=0.27.3
+ARG KUBESEAL_VERSION=0.41.2
 RUN cd /tmp \
     && curl -sSfLO "https://github.com/bitnami-labs/sealed-secrets/releases/download/v${KUBESEAL_VERSION}/kubeseal-${KUBESEAL_VERSION}-linux-amd64.tar.gz" \
     && curl -sSfL "https://github.com/bitnami-labs/sealed-secrets/releases/download/v${KUBESEAL_VERSION}/sealed-secrets_${KUBESEAL_VERSION}_checksums.txt" \
@@ -68,7 +68,7 @@ RUN cd /tmp \
 
 # OpenTofu, for metal/ and platform/ (ADR 0010).
 # renovate: datasource=github-releases depName=opentofu/opentofu
-ARG TOFU_VERSION=1.13.11
+ARG TOFU_VERSION=1.13.12
 RUN cd /tmp \
     && curl -sSfLO "https://github.com/opentofu/opentofu/releases/download/v${TOFU_VERSION}/tofu_${TOFU_VERSION}_linux_amd64.tar.gz" \
     && curl -sSfL "https://github.com/opentofu/opentofu/releases/download/v${TOFU_VERSION}/tofu_${TOFU_VERSION}_SHA256SUMS" \
@@ -79,7 +79,7 @@ RUN cd /tmp \
 
 # uv installs the Python tools in pyproject.toml into .venv, and runs scripts
 # that declare their own dependencies (PEP 723), such as scripts/b2-state-bucket.py.
-COPY --from=ghcr.io/astral-sh/uv:0.13.14 /uv /uvx /usr/local/bin/
+COPY --from=ghcr.io/astral-sh/uv:0.14.0 /uv /uvx /usr/local/bin/
 
 # Completions system-wide
 RUN kubectl completion zsh > "/usr/share/zsh/vendor-completions/_kubectl" \
