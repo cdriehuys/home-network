@@ -44,7 +44,7 @@
     - role: key-sync
       vars:
         key_sync_url: "{{ authorized_keys_url }}"
-    - role: artis3n.tailscale
+    - role: artis3n.tailscale.machine
       vars:
         tailscale_args: >
           --accept-dns=false

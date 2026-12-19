@@ -31,7 +31,7 @@ issue lists every pending update, including the ones waiting for approval
    | `platform/**` (Cilium, Argo CD, cert-manager, reflector, CSI drivers, providers) | `just platform` with `TF_WORKSPACE` set. Read the plan before you accept it. For Argo CD, also bump `ARGOCD_VERSION` in [.devcontainer/Dockerfile](../../.devcontainer/Dockerfile) to the chart's `appVersion`. |
    | `metal/main.tf`, `metal/.terraform.lock.hcl` (providers) | `just metal-provision`. The plan should show no changes. |
    | `k3s_version` in [k3s.yml](../../metal/group_vars/all/k3s.yml) | [Kubernetes: upgrade k3s](./k8s-upgrade-k3s.md). |
-   | `requirements.yml` | `ansible-galaxy install -r requirements.yml --force`, then run the playbooks that use it on a [throwaway instance](./k8s-throwaway-instance.md) before the live one. |
+   | `requirements.yml` | `ansible-galaxy install -r requirements.yml --force`, then run the playbooks that use it on a [throwaway instance](./k8s-throwaway-instance.md) before the live one. `artis3n.tailscale` runs only on the DNS Pis: from `provisioning/`, run `ansible-playbook -i inventory.yml dns.yml --limit 192.168.1.2`, check that DNS and Tailscale work on it, then repeat for `192.168.1.3`. |
    | Debian ISO in [debian.variables.pkr.hcl](../../metal/packer/debian.variables.pkr.hcl) | Before merging, set `iso_checksum` to the ISO's line in `SHA256SUMS` next to it. Then [build a VM template](./proxmox-build-vm-template.md) and [move each agent to it](./k8s-replace-agent.md). |
    | `.devcontainer/**` | Rebuild the container. The build fails if a download doesn't match its published checksum. |
    | `pyproject.toml`, `uv.lock` | `uv sync`. |
