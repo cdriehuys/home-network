@@ -194,7 +194,19 @@ reset-initial-argocd-password: _instance metal-fetch-kubeconfig
     export KUBECONFIG={{ kubeconfig }}
     export ARGOCD_SERVER="$(tofu -chdir=platform output -raw argocd_hostname):443"
     initial_password="$(kubectl -n argocd get secret argocd-initial-admin-secret -o jsonpath="{.data.password}" | base64 -d)"
+
+    # update-password needs a session, so log in first. Keep the session in a
+    # throwaway config: changing the password invalidates it anyway.
+    config_dir="$(mktemp -d)"
+    trap 'rm -rf "${config_dir}"' EXIT
+    config="${config_dir}/config"
+    argocd login "${ARGOCD_SERVER}" \
+        --config "${config}" \
+        --username admin \
+        --password "${initial_password}" \
+        --grpc-web
     argocd account update-password \
+        --config "${config}" \
         --account admin \
         --current-password "${initial_password}" \
         --grpc-web
