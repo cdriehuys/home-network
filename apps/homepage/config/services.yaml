@@ -1,0 +1,22 @@
+- Media:
+    - Plex:
+        icon: plex
+        href: http://plex.lan.qidux.com:32400/web
+        description: Watch movies and TV shows.
+- Management:
+    - Sonarr:
+        icon: sonarr
+        href: https://sonarr.apps.lan.qidux.com
+        description: Manage TV shows.
+    - Radarr:
+        icon: radarr
+        href: https://radarr.apps.lan.qidux.com
+        description: Manage movies.
+    - Prowlarr:
+        icon: prowlarr
+        href: https://prowlarr.apps.lan.qidux.com
+        description: Manage indexers.
+    - SABnzbd:
+        icon: sabnzbd
+        href: https://sabnzbd.apps.lan.qidux.com
+        description: Manage downloads.

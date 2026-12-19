@@ -18,8 +18,8 @@ name, and the data is copied into it while the app is stopped.
 
 1. In the app's directory under `apps/`, change the PVC manifest to the new
    name with `storageClassName: proxmox` and the same size, and change the
-   Deployment's `claimName` to match. Helm charts set `claimName` in
-   `values.yaml`. Don't push yet: the app must stop before Argo CD syncs this.
+   Deployment's `claimName` to match. Don't push yet: the app
+   must stop before Argo CD syncs this.
 2. Stop the app and copy its volume:
 
    ```shell
@@ -46,10 +46,9 @@ name, and the data is copied into it while the app is stopped.
    ```
 
    Argo CD syncs and prunes the old PVC. The old PV goes `Released` and keeps
-   its data. The scale is needed for the Helm charts (prowlarr, radarr,
-   sabnzbd): they don't set `replicas`, so Argo CD leaves the Deployment at 0.
-   Apps that set `replicas` in git are started by the sync, and the scale
-   changes nothing.
+   its data. The sync also starts apps that set `replicas` in git, as those
+   in `apps/` do, and the scale changes nothing. An app that doesn't set it
+   stays at 0 until the scale.
 5. After the next nightly backup at 02:14, check the new disk was in it: the
    `vzdump` log on the host names it (`vm-9999-pvc-<uid>`). Then remove the
    old volume. For `local-path`, delete the PV, then its directory on the node

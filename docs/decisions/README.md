@@ -34,3 +34,4 @@ When a new decision replaces all or part of an old one:
 | 0016 | [Pet-named cluster instances, a stable apps domain and two IP blocks](./0016-pet-named-instances-stable-apps-domain.md) | 2026-12-14 |
 | 0017 | [Alerts reach the owner by email from healthchecks.io](./0017-alerts-by-email-from-healthchecks-io.md) | 2026-12-16 |
 | 0018 | [Renovate opens a PR when a pinned version falls behind](./0018-renovate-for-dependency-updates.md) | 2026-12-16 |
+| 0019 | [Plain manifests for apps, images pinned by version and digest](./0019-plain-manifests-and-image-digests.md) | 2026-12-19 |

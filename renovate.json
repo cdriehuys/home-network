@@ -23,7 +23,6 @@
       "customType": "regex",
       "managerFilePatterns": [
         "metal/group_vars/**/*.yml",
-        "apps/*/Chart.yaml",
         ".devcontainer/Dockerfile"
       ],
       "matchStrings": [
@@ -40,6 +39,15 @@
       "datasourceTemplate": "custom.debian-cdimage",
       "depNameTemplate": "debian-netinst",
       "versioningTemplate": "semver"
+    },
+    {
+      "description": "Images in scripts, as `*_IMAGE=\"name:version@digest\"`.",
+      "customType": "regex",
+      "managerFilePatterns": ["scripts/*.sh"],
+      "matchStrings": [
+        "_IMAGE=\"(?<depName>[^:\"\\s]+):(?<currentValue>[^@\"\\s]+)@(?<currentDigest>sha256:[a-f0-9]{64})\""
+      ],
+      "datasourceTemplate": "docker"
     }
   ],
   "packageRules": [
@@ -87,6 +95,24 @@
       "description": "linuxserver also tags builds like 5.14.0.9383-ls250; follow only plain releases.",
       "matchPackageNames": ["ghcr.io/linuxserver/**", "linuxserver/**"],
       "versioning": "regex:^(?<major>\\d+)\\.(?<minor>\\d+)\\.(?<patch>\\d+)$"
+    },
+    {
+      "description": "Images are pinned by version and digest (docs/decisions/0019-plain-manifests-and-image-digests.md).",
+      "matchDatasources": ["docker"],
+      "matchFileNames": ["apps/**", "debugging/**", "scripts/**"],
+      "pinDigests": true
+    },
+    {
+      "description": "A rebuilt tag changes only the digest. linuxserver rebuilds often, so these share one PR.",
+      "groupName": "image digests",
+      "matchDatasources": ["docker"],
+      "matchFileNames": ["apps/**", "debugging/**", "scripts/**"],
+      "matchUpdateTypes": ["digest"]
+    },
+    {
+      "description": "values.yaml pins the controller's image, which overrides the chart's version of it, so they move together.",
+      "groupName": "sealed-secrets",
+      "matchFileNames": ["apps/sealed-secrets/**"]
     },
     {
       "description": "In Terraform, `~> 2` lets the major version move. Constraints name major.minor (`~> 2.16`); an update inside the range changes only .terraform.lock.hcl, and one outside it gets its own PR.",

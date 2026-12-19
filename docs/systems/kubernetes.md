@@ -183,7 +183,7 @@ processes for memory and the API stopped answering. Changing
 | Argo CD | chart `argo-cd` 10.20.9 (v3.6.6) | [platform/main.tf](../../platform/main.tf) | Namespace `argocd`. Server runs `--insecure`; TLS ends at the ingress. The chart adds NetworkPolicies for Argo CD's pods, which Cilium enforces; `argocd-server` accepts traffic from anywhere. The root Application `root` comes from chart `argocd-apps` 2.0.10 ([platform/apps.tf](../../platform/apps.tf)); see [Apps](#apps). |
 | cert-manager | v1.21.3 | [platform/cert-manager.tf](../../platform/cert-manager.tf) | ClusterIssuers `letsencrypt-production` and `letsencrypt-staging`, Cloudflare DNS-01. They and the wildcard Certificate come from the local chart [platform/charts/certificates](../../platform/charts/certificates/) (release `certificates` in `cert-manager`). Issues `lan-wildcard-tls` in `default` for `apps.lan.qidux.com`, the instance's own domain, and `*.` of each. |
 | reflector | 10.0.81 | [platform/cert-manager.tf](../../platform/cert-manager.tf) | Copies `default/lan-wildcard-tls` into other namespaces, using annotations the Certificate's `secretTemplate` ([wildcard-certificate.yaml](../../platform/charts/certificates/templates/wildcard-certificate.yaml)) puts on the source. It creates the `argocd` copy itself (auto-reflection) whenever the source appears or changes. App namespaces ask for their copies in their manifests; `reflection-allowed` permits that. A namespace without a filled copy gets Traefik's self-signed default certificate. |
-| sealed-secrets | chart 2.17.0 | Argo CD app [apps/sealed-secrets](../../apps/sealed-secrets/) | Controller `sealed-secrets` in `kube-system`, not the chart's usual `sealed-secrets-controller`, so `kubeseal` needs `--controller-name sealed-secrets`. Chart repo is `https://bitnami.github.io/sealed-secrets`. Key renewal is off; the keys are backed up ([Sealing keys](#sealing-keys)). |
+| sealed-secrets | chart 2.17.0 | Argo CD app [apps/sealed-secrets](../../apps/sealed-secrets/) | Controller `sealed-secrets` in `kube-system`, not the chart's usual `sealed-secrets-controller`, so `kubeseal` needs `--controller-name sealed-secrets`. Chart repo is `https://bitnami.github.io/sealed-secrets`. Key renewal is off; the keys are backed up ([Sealing keys](#sealing-keys)). Its `values.yaml` pins the controller image by digest, at the chart's `appVersion`. |
 | Traefik | 3.8.1 (chart 40.1.10+up40.1.0), chosen by k3s | k3s built-in, values in [metal/manifests/traefik-config.yaml](../../metal/manifests/traefik-config.yaml) | The only IngressClass. servicelb exposes ports 80 and 443 on every node IP. Port 80 redirects every request to HTTPS (301 for GET, 308 for other methods). See [Traefik settings](#traefik-settings). |
 | csi-driver-smb | chart 1.20.4 | [platform/storage.tf](../../platform/storage.tf) | Namespace `kube-system`: one controller, plus a node pod on every node. Static PVs only, no StorageClass. See [SMB shares](#smb-shares). |
 | Proxmox CSI | chart `proxmox-csi-plugin` 0.5.17 (v0.23.0) | [platform/storage.tf](../../platform/storage.tf) | Namespace `csi-proxmox`: one controller, plus a node pod on every node. Makes the default StorageClass `proxmox`. Its Proxmox token comes from metal/ ([Proxmox CSI](#proxmox-csi)). |
@@ -218,7 +218,9 @@ Each app is an Argo CD Application in `apps/<name>.yaml` that syncs
   [platform/apps.tf](../../platform/apps.tf). It syncs the top-level
   `apps/*.yaml` files (`apps_include`), never the app directories, with
   auto-sync, prune and self-heal.
-* **Add an app:** its manifests or chart in `apps/<name>/`, and an
+* **Add an app:** its plain manifests in `apps/<name>/`, with each image
+  pinned by version and digest
+  ([ADR 0019](../decisions/0019-plain-manifests-and-image-digests.md)), and an
   Application in `apps/<name>.yaml` copied from another one.
 * **Remove an app:** delete `apps/<name>.yaml`. Its finalizer makes Argo CD
   delete the app's workloads too. `proxmox` disks stay (`Retain`): see
@@ -236,7 +238,7 @@ how it's backed up is in the [service inventory](../inventory/services.md).
 
 | App | Namespace | Volumes | Notes |
 |-----|-----------|---------|-------|
-| homepage | `homepage` | none | Helm chart wrapper. At `apps.lan.qidux.com`. |
+| homepage | `homepage` | none | At `apps.lan.qidux.com`. Its settings are the files in [config/](../../apps/homepage/config/); a change to one rolls the pod. |
 | sonarr, radarr | `media` | `proxmox` config, NFS media and backups | |
 | prowlarr | `media` | `proxmox` config, NFS backups | |
 | sabnzbd | `media` | `proxmox` config, NFS media and backups | |
@@ -521,6 +523,10 @@ restart the server with the new token before step 2, it won't start.
   the copy changes or reflector starts, not when the source appears later.
   On a new cluster, an app's copy can be created before the certificate is
   issued. Fix: `kubectl -n default rollout restart deploy/reflector`.
+* **An app with a `proxmox` volume needs `strategy: Recreate`.** The volume
+  is ReadWriteOnce, so it attaches to one node. With the default
+  `RollingUpdate`, a new pod on another node waits for the old pod's volume
+  forever, and the old pod waits for the new one to be ready.
 * **A push to `main` deploys.** Apps track `HEAD` with auto-sync and prune,
   so deleting a directory under `apps/` deletes the workload.
 * **Node labels from platform/ each have their own field manager.** Two

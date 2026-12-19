@@ -13,6 +13,11 @@ issue lists every pending update, including the ones waiting for approval
   [platform components](../systems/kubernetes.md#platform-components) table,
   push a commit to the PR's branch that updates the page. Renovate stops
   rebasing a PR once someone else commits to it.
+* A PR that changes only image digests means the same versions were rebuilt,
+  usually for base image updates. There are no release notes to read.
+* For sealed-secrets, check that the image version in
+  [values.yaml](../../apps/sealed-secrets/values.yaml) is the new chart's
+  `appVersion`: the pin overrides the chart's own.
 * Merging a change under `apps/` deploys it. Every other change needs the
   step below.
 

@@ -1,0 +1,60 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: radarr
+  namespace: media
+  labels:
+    app: radarr
+
+spec:
+  replicas: 1
+  # SQLite on a ReadWriteOnce volume: never run two at once.
+  strategy:
+    type: Recreate
+  selector:
+    matchLabels:
+      app: radarr
+
+  template:
+    metadata:
+      labels:
+        app: radarr
+
+    spec:
+      containers:
+        - name: radarr
+          # All tags:
+          # https://github.com/linuxserver/docker-radarr/pkgs/container/radarr/versions?filters%5Bversion_type%5D=tagged
+          image: ghcr.io/linuxserver/radarr:5.28.0@sha256:c984533510abe0219a70e80d15bd0d212b7df21baa0913759c4ce6cc9092240b
+          ports:
+            - containerPort: 7878
+              name: http
+
+          volumeMounts:
+            - name: backups
+              mountPath: /backups
+            - name: config
+              mountPath: /config
+            - name: media
+              mountPath: /data
+
+          readinessProbe:
+            httpGet:
+              path: /ping
+              port: http
+
+          livenessProbe:
+            httpGet:
+              path: /ping
+              port: http
+
+      volumes:
+        - name: backups
+          persistentVolumeClaim:
+            claimName: nfs-media-backups
+        - name: config
+          persistentVolumeClaim:
+            claimName: radarr-config
+        - name: media
+          persistentVolumeClaim:
+            claimName: nfs-media

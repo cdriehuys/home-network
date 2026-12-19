@@ -25,7 +25,7 @@ set -euo pipefail
 
 : "${KUBECONFIG:?Set KUBECONFIG to platform/.kubeconfig.<instance>}"
 export KUBECONFIG
-COPY_IMAGE="busybox:1.37"
+COPY_IMAGE="busybox:1.37@sha256:5b0da975d434fb4475a57a353c505122dffbe8b066b7414a3a4391e20bc41028"
 
 if [[ $# -lt 5 || $# -gt 6 ]]; then
   echo "usage: $0 <namespace> <deployment> <old-pvc> <new-pvc> <size> [argo-app]" >&2
@@ -39,7 +39,7 @@ if [[ "$new" == "$old" ]]; then
   echo "The new PVC needs a name other than $old: a PVC's StorageClass can't change." >&2
   exit 2
 fi
-# A Deployment or Helm values file mounting the new PVC. Quotes are optional.
+# A Deployment mounting the new PVC. Quotes are optional.
 if ! grep -rqE "claimName: *[\"']?${new}[\"']? *\$" "$apps_dir"; then
   echo "No manifest in $apps_dir has 'claimName: $new'." >&2
   echo "Point the app's manifests at $new first (runbook step 1), or check the spelling." >&2

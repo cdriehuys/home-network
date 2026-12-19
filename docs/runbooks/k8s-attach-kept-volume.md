@@ -54,9 +54,7 @@ and doesn't provision a new empty disk.
    ([script](../../scripts/attach-pvc-disk.sh)). The PV is named `pvc-<uid>`
    after the disk, its size is the disk's size, and it has `backup=1`.
 3. Sync the app on the new cluster. Argo CD creates the PVC from git, and the
-   PVC binds to the PV at once, before a pod is scheduled. The Helm charts
-   (prowlarr, radarr, sabnzbd) don't set `replicas`. Scale them to 1 if they
-   stay at 0.
+   PVC binds to the PV at once, before a pod is scheduled.
 
 ## Verify
 

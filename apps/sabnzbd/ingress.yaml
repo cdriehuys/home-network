@@ -1,0 +1,23 @@
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: sabnzbd
+  namespace: media
+
+spec:
+  rules:
+    - host: &host sabnzbd.apps.lan.qidux.com
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: sabnzbd
+                port:
+                  name: http
+
+  tls:
+    - hosts:
+        - *host
+      secretName: lan-wildcard-tls
