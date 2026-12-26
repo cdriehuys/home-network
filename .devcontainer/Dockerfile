@@ -68,7 +68,7 @@ RUN cd /tmp \
 
 # OpenTofu, for metal/ and platform/ (ADR 0010).
 # renovate: datasource=github-releases depName=opentofu/opentofu
-ARG TOFU_VERSION=1.13.12
+ARG TOFU_VERSION=1.13.13
 RUN cd /tmp \
     && curl -sSfLO "https://github.com/opentofu/opentofu/releases/download/v${TOFU_VERSION}/tofu_${TOFU_VERSION}_linux_amd64.tar.gz" \
     && curl -sSfL "https://github.com/opentofu/opentofu/releases/download/v${TOFU_VERSION}/tofu_${TOFU_VERSION}_SHA256SUMS" \
