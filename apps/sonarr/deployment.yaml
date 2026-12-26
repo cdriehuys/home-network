@@ -25,7 +25,7 @@ spec:
         - name: sonarr
           # All tags:
           # https://github.com/linuxserver/docker-sonarr/pkgs/container/sonarr/versions?filters%5Bversion_type%5D=tagged
-          image: ghcr.io/linuxserver/sonarr:4.0.20@sha256:cc6192b35a9e29b784f7ea5f5d0aed048efbecc31289283c502814c51cb56ec7
+          image: ghcr.io/linuxserver/sonarr:4.0.20@sha256:d6bac2bcea29983e4588289bfcea8264639a7f2fce5d2a71af2c4283c15e9293
           ports:
             - containerPort: 8989
           volumeMounts:
