@@ -22,7 +22,7 @@ spec:
         - name: magic-mirror
           # Community image linked from the MagicMirror docs; upstream publishes
           # none. Server-only, runs as UID 1000. https://khassel.gitlab.io/magicmirror/
-          image: karsten13/magicmirror:wolfi-server-v2.38.0@sha256:745dea0ebe9b27cb8cf0c9e40fecb1e783cc3bdb257d9227593ab27ddc9f7622
+          image: karsten13/magicmirror:wolfi-server-v2.38.0@sha256:02852850d6990bd2b4941befd882d2124722870355cf39b48e7d4d2dc52798da
           ports:
             - containerPort: 8080
               name: http
